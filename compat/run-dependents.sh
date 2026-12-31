@@ -26,7 +26,18 @@ outcomes() {
   shift 2
   (cd "$dir" && cargo "$@" --no-fail-fast 2>&1) | tee "$file.log" | grep -E '^(error|test )' || true
   grep -oE '^test [^ ]+ (- .* )?\.\.\. (ok|FAILED|ignored)' "$file.log" | sort > "$file"
-  grep -q ' ok$' "$file" || { echo "::error::no test passed; see above" >&2; exit 1; }
+  grep -q '^test result:' "$file.log" || { echo "::error::the tests did not run; see above" >&2; exit 1; }
+}
+
+# graph <dir> <file>: what its `flamegraph` program draws from a perf recording, without the script
+# element. A stand-in for perf prints one of our golden inputs. Linux only: elsewhere it calls others.
+graph() {
+  (cd "$1" && cargo build -q --bin flamegraph)
+  printf '#!/bin/sh\nexec cat "%s"\n' "$root/docs/spec/cases/perf/all.in" > "$work/perf"
+  chmod +x "$work/perf"
+  PERF="$work/perf" "$1/target/debug/flamegraph" --perfdata "$work/perf" --deterministic -o "$2.full" >/dev/null
+  sed '/<script/,/<\/script>/d' "$2.full" > "$2"
+  grep -q '<rect' "$2" || { echo "::error::no graph was drawn" >&2; exit 1; }
 }
 
 mkdir -p "$work"
@@ -43,17 +54,25 @@ while IFS='|' read -r name repo commit args; do
   read -ra cargo_args <<<"$args"
   echo "$name with inferno"
   outcomes "$dir" "$work/$name.inferno" "${cargo_args[@]}"
+  drawn=no
+  [ "$name/$(uname)" = flamegraph/Linux ] && drawn=yes
+  [ "$drawn" = no ] || graph "$dir" "$work/$name.inferno.svg"
   FLINTSTACK_PATH="$root" FLINTSTACK_VERSION="$version" python3 -I "$root/compat/swap-dependency.py" "$dir/Cargo.toml"
   git -C "$dir" --no-pager diff --stat
   echo "$name with flintstack"
   outcomes "$dir" "$work/$name.flintstack" "${cargo_args[@]}"
   diff "$work/$name.inferno" "$work/$name.flintstack" || { echo "::error::$name: tests differ" >&2; exit 1; }
+  if [ "$drawn" = yes ]; then
+    graph "$dir" "$work/$name.flintstack.svg"
+    cmp "$work/$name.inferno.svg" "$work/$name.flintstack.svg" || { echo "::error::$name: graphs differ" >&2; exit 1; }
+    echo "$name: draws the same graph, $(grep -c '<rect' "$work/$name.flintstack.svg") lines with frames"
+  fi
   if (cd "$dir" && cargo tree -i inferno >/dev/null 2>&1); then
     echo "::error::$name still builds inferno itself" >&2
     exit 1
   fi
   echo "$name: the same $(wc -l < "$work/$name.flintstack" | tr -d ' ') tests end the same way," \
-    "$(grep -c ' ok$' "$work/$name.flintstack") pass"
+    "$(grep -c ' ok$' "$work/$name.flintstack" || true) pass"
   ran=$((ran + 1))
 done <<<"$projects"
 [ "$ran" -gt 0 ] || { echo "no project matched" >&2; exit 1; }

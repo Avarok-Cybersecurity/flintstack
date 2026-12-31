@@ -5,7 +5,7 @@
 | 128 golden cases | `docs/spec/cases`, `tests/golden.rs` | input, options and the exact output of the original programs |
 | Differential fuzzing | `oracle/` | random and mutated input for eleven areas goes through both libraries; every byte, or the error, has to be equal |
 | inferno's own tests | `compat/run-upstream-suite.sh` | all 220 tests of inferno 0.12.8 pass, unmodified |
-| Three dependents | `compat/run-dependents.sh` | `pprof`, `flamegraph` (`cargo flamegraph`) and `dua-cli` build with that one line changed, and each of their tests ends as with inferno (one of `pprof`'s fails with both) |
+| Three dependents | `compat/run-dependents.sh` | `pprof`, `flamegraph` (`cargo flamegraph`) and `dua-cli` build with that one line changed, and each of their tests ends as with inferno (one of `pprof`'s fails with both); `flamegraph` draws the same graph |
 | Browsers | `tests/browser` | zoom, search, reset and links in Chromium, Firefox and WebKit |
 | Fuzzing | `fuzz/` | no panic on any bytes; one thread and four give the same result |
 | API test | `tests/api.rs` | traits, defaults and typical calls |
