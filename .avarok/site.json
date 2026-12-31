@@ -1,6 +1,6 @@
 {
   "generated": "Generated from city.yaml in https://github.com/Avarok-Cybersecurity/avarok-map. Do not edit; open a pull request there.",
-  "generated_from": "eeca528b99cf04a0e0b46698d651adafe6b6db6a",
+  "generated_from": "c13c9f51a757a20c969df9d59c7add398379e9d7",
   "identity": {
     "category": {
       "id": "copyleft",
@@ -195,7 +195,14 @@
       "tagline": "resume scorer"
     }
   ],
-  "packages": [],
+  "packages": [
+    {
+      "name": "flintstack",
+      "registry": "crates.io",
+      "url": "https://crates.io/crates/flintstack",
+      "version": "0.1.0"
+    }
+  ],
   "replaces": [
     {
       "benchmark": {
