@@ -59,20 +59,24 @@ impl Collapse for Folder {
 }
 
 /// Ends the rows from `level` on. If the tree goes back up, each caller loses the calls of the last
-/// row below it, and is left out if as many remain; both as in the original.
+/// row below it, unless it has fewer, and is left out if it has as many before or after that; all
+/// as in the original.
 fn end_rows(stacks: &mut Counts<1>, path: &mut Path, calls: &mut Vec<usize>, level: usize) {
     let goes_up = path.len() > level + 1;
     let mut below = 0;
     while path.len() > level {
-        let own = calls.pop().unwrap_or(0);
-        if own != below {
-            end_stack(stacks, path, own);
+        let all = calls.pop().unwrap_or(0);
+        if all != below {
+            let own = if goes_up { all.checked_sub(below).unwrap_or(all) } else { all };
+            if own != below {
+                end_stack(stacks, path, own);
+            }
+            below = own;
         }
         path.pop();
-        if let Some(caller) = calls.last_mut().filter(|caller| goes_up && **caller >= own) {
-            *caller -= own;
-        }
-        below = own;
+    }
+    if let Some(caller) = calls.last_mut().filter(|caller| goes_up && **caller > below) {
+        *caller -= below;
     }
 }
 
@@ -83,12 +87,15 @@ fn end_stack(stacks: &mut Counts<1>, path: &Path, calls: usize) {
 }
 
 fn is_header(line: &str) -> bool {
-    line.trim_start().starts_with(HEADER) || line.trim_start_matches('\u{feff}').starts_with(HEADER)
+    line.trim_start().trim_start_matches('\u{feff}').starts_with(HEADER)
 }
 
 /// Level, function name and number of calls.
 fn parse(line: &str) -> io::Result<(usize, &str, usize)> {
     let no_name = || invalid(format!("Unable to parse function name from line:\n{line}"));
+    if line.split_once(',').map_or(true, |(_, rest)| rest.is_empty()) {
+        return Err(invalid(format!("Missing function name in line:\n{line}")));
+    }
     let (level, rest) = match line.strip_prefix('"') {
         Some(quoted) => {
             let (level, rest) = quoted.split_once('"').ok_or_else(no_name)?;
@@ -106,7 +113,7 @@ fn parse(line: &str) -> io::Result<(usize, &str, usize)> {
     Ok((integer(level)?, name, integer(calls.unwrap_or_default())?))
 }
 
-/// A number with a separator between every three digits; nothing is 0.
+/// A number with the same separator between every three digits; nothing is 0.
 fn integer(text: &str) -> io::Result<usize> {
     let mut number = String::new();
     let mut groups = text.split([' ', ',', '.']).peekable();
@@ -126,6 +133,11 @@ fn integer(text: &str) -> io::Result<usize> {
     let separator = [' ', ',', '.'];
     let open = text.starts_with(separator) || text.ends_with(separator);
     if open && text.matches(separator).count() > 1 {
+        return Err(unparsable(text));
+    }
+    let mut separators = text.matches(separator);
+    let first = separators.next();
+    if separators.any(|other| Some(other) != first) {
         return Err(unparsable(text));
     }
     if number.is_empty() {

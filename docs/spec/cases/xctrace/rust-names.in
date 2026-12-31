@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<trace-query-result><node xpath='//t'><schema name="time-profile"/>
+<row><backtrace id="1"><frame id="2" name="_$LT$Tree$LT$T$GT$$u20$as$u20$core..iter..Iterator$GT$::next::h0123456789abcdef"/><frame id="3" name="app::main::h00ff00ff00ff00ff"/><frame id="4" name="start"/></backtrace></row>
+<row><backtrace id="5" ref="1"/></row>
+</node></trace-query-result>

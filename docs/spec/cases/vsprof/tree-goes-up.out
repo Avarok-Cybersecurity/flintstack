@@ -1,0 +1,12 @@
+app 9
+close 3
+close;free 2
+close;free;log 1
+close;free;page;unmap 3
+end 1
+main 59
+main;draw 366
+main;main;main;main;key 12
+main;main;main;main;state 2
+main;main;main;state 2
+main;read 1361

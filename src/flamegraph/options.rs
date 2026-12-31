@@ -84,6 +84,9 @@ pub struct Options<'a> {
     pub no_sort: bool,
     /// Merge from the leaves instead of from the root.
     pub reverse_stack_order: bool,
+    /// Leave the script out, so that the graph is not interactive. Only the values it would use
+    /// are written. For tests that compare whole files.
+    pub no_javascript: bool,
     /// Colour by width instead of by name.
     pub color_diffusion: bool,
     /// Keep the order of time: a flame chart.
@@ -123,6 +126,7 @@ impl Default for Options<'_> {
             pretty_xml: false,
             no_sort: false,
             reverse_stack_order: false,
+            no_javascript: false,
             color_diffusion: false,
             flame_chart: false,
             base: Vec::new(),

@@ -70,6 +70,9 @@ macro_rules! library {
                 opt.uicolor = flamegraph::color::parse_hex_color(&one_of(&["#000000", "#12ab09"])).unwrap();
                 opt.stroke_color = one_of(&["none", "none", "#ffaa01"]).parse().unwrap();
                 opt.title = one_of(&["Flame Graph", "a < b & \"c\"", ""]);
+                opt.no_javascript = one_of(&["yes", ""]) == "yes";
+                opt.name_type = one_of(&["Function:", "Function:", "it's\\\"<&>"]);
+                opt.search_color = one_of(&["#e600e6", "#01fF00"]).parse().unwrap();
                 opt.count_name = one_of(&["samples", "samples", "ms & <x>"]);
                 opt.notes = one_of(&["", "a -- b <c>"]);
                 opt.font_type = one_of(&["monospace", "monospace", "Verdana", "serif", "a\"b\\c", ""]);
@@ -85,6 +88,7 @@ macro_rules! library {
                 }
                 if one_of(&["", "", "", "a"]) == "a" {
                     let attrs = "main\thref=x&y\tclass=c\nb\ttitle=T<\tid=i\nb\tclass=q\tclass=r\nc\ttarget=t\thref=h\n\
+                                 d\tg_extra=x=\"1\"\ta_extra=y=2 z=\"<&\"\tclass=k\n\
                                  a\tx=1\t=2\tnone\tg_extra=1\n\nparse\ttitle=\n";
                     opt.func_frameattrs = FuncFrameAttrsMap::from_reader(attrs.as_bytes()).unwrap();
                 }

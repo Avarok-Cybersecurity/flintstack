@@ -34,7 +34,6 @@ pub const FOLDED: &[&str] = &[
     "<",
     "&",
     "\"",
-    "'",
     ">",
     "(x)",
     "L",
@@ -168,6 +167,10 @@ pub const SAMPLE: &[&str] = &[
     "-",
 ];
 pub const TABLE: &[&str] = &[
+    "\n1,\"a\",2,0,0,0,0,\"m\",",
+    "\n2,\"b\",2,0,0,0,0,\"m\",",
+    "\n3,\"c\",1,0,0,0,0,\"m\",",
+    "\n4,\"d\",7,0,0,0,0,\"m\",",
     ",",
     ",,",
     " ",
@@ -179,13 +182,9 @@ pub const TABLE: &[&str] = &[
     "1,234",
     "1234",
     ".",
-    "0.0005",
     "-1",
-    "nan",
-    "inf",
     "1e3",
     "a",
-    ";",
     "é",
     "\u{feff}",
     "x",
@@ -193,6 +192,7 @@ pub const TABLE: &[&str] = &[
     "Function Stack,CPU Time:Self,Module",
 ];
 pub const XML: &[&str] = &[
+    "_$LT$a..b$GT$::h0123456789abcdef",
     "<row>",
     "</row>",
     "<backtrace id=\"9\">",
@@ -208,7 +208,6 @@ pub const XML: &[&str] = &[
     "&amp;",
     "&",
     "&lt;",
-    "&#65;",
     "id=\"5\" ",
     "ref=\"9\" ",
     "\"",

@@ -1,0 +1,3 @@
+Level,Function Name,Number of Calls,Elapsed Inclusive Time %,Elapsed Exclusive Time %,Avg Elapsed Inclusive Time,Avg Elapsed Exclusive Time,Module Name,
+0,"app",1,1.00,1.00,0.10,0.10,"app.exe",
+1,"main","4,718.25",1.00,1.00,0.10,0.10,"app.exe",

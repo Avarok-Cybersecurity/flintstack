@@ -2,13 +2,14 @@ mod xml;
 
 use std::io::{self, BufRead, Write};
 
+use super::names::demangle;
 use super::stacks::{self, Stacks};
 use super::text::read_lossy;
 use super::Collapse;
 use crate::util::hash::Seed;
 use crate::util::invalid;
 use crate::util::table::SliceTable;
-use xml::{Event, Xml};
+use xml::{Attributes, Event, Xml};
 
 /// Folds the `time-profile` table that `xcrun xctrace export` writes as XML. Every row counts 1.
 #[derive(Default)]
@@ -120,14 +121,14 @@ impl Profile {
         if !empty {
             self.read_frames(xml)?;
         }
-        let Some(id) = number(attributes, "id")? else {
-            self.frames.truncate(start);
-            let id = number(attributes, "ref")?;
-            let id = id.ok_or_else(|| invalid("No id found in attributes"))?;
+        let attributes = xml::attributes(attributes);
+        // Only a self-closing tag can be a reference.
+        if let Some(id) = reference(&attributes).filter(|_| empty) {
             let known = self.backtrace_ids.find(self.seed.id(id), &[&[id]]);
             let known = known.ok_or_else(|| invalid(format!("Invalid backtrace ref id: {id}")))?;
             return Ok(known as usize);
-        };
+        }
+        let id = number(attributes.id.ok_or_else(no_id)?)?;
         let (index, new) = self.backtrace_ids.insert(self.seed.id(id), &[&[id]]);
         let index = index as usize;
         if new {
@@ -145,7 +146,7 @@ impl Profile {
             match xml.next()? {
                 Event::Start { name, attributes, empty } => {
                     if name == "frame" && depth == 0 {
-                        let frame = self.frame(attributes)?;
+                        let frame = self.frame(attributes, empty)?;
                         self.frames.push(frame);
                     }
                     depth += usize::from(!empty);
@@ -157,16 +158,19 @@ impl Profile {
         }
     }
 
-    fn frame(&mut self, attributes: &str) -> io::Result<u32> {
-        let name = xml::attribute(attributes, "name");
-        let (Some(id), Some(name)) = (number(attributes, "id")?, name) else {
-            let id = number(attributes, "ref")?;
-            let id = id.ok_or_else(|| invalid("Get ref_id or attributes of frame failed."))?;
+    fn frame(&mut self, attributes: &str, empty: bool) -> io::Result<u32> {
+        let attributes = xml::attributes(attributes);
+        if let Some(id) = reference(&attributes).filter(|_| empty) {
             return Ok(self.frame_index(id));
-        };
+        }
+        let no_attributes = || invalid("Get ref_id or attributes of frame failed.");
+        let missing = || if empty { no_attributes() } else { no_id() };
+        let id = number(attributes.id.ok_or_else(missing)?)?;
+        let name = attributes.name.ok_or_else(missing)?;
         let name = xml::unescape(name)?;
         let index = self.frame_index(id);
-        let (unit, _) = self.stacks.unit(0, [name.as_bytes(), b""], |out| out.push_str(&name));
+        let (unit, _) =
+            self.stacks.unit(0, [name.as_bytes(), b""], |out| out.push_str(&demangle(&name)));
         if self.units[index as usize].replace(unit).is_some() {
             return Err(invalid(format!("Repeated frame id in xctrace output: FrameId({id})")));
         }
@@ -197,10 +201,16 @@ impl Profile {
     }
 }
 
-fn number(attributes: &str, name: &str) -> io::Result<Option<u64>> {
-    let Some(text) = xml::attribute(attributes, name) else { return Ok(None) };
-    let number = text.parse();
-    number
-        .map(Some)
+/// The number in `ref`; anything else there does not count.
+fn reference(attributes: &Attributes<'_>) -> Option<u64> {
+    attributes.reference?.parse().ok()
+}
+
+fn no_id() -> io::Error {
+    invalid("No id found in attributes")
+}
+
+fn number(text: &str) -> io::Result<u64> {
+    text.parse()
         .map_err(|e: std::num::ParseIntError| invalid(format!("Unrecognized id: {text}: {e:?}")))
 }

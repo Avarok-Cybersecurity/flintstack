@@ -1,0 +1,2 @@
+exit 1
+Error: Custom { kind: InvalidData, error: "Missing function name in line:\n0" }

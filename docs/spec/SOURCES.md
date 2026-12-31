@@ -81,3 +81,22 @@ runs of the original programs, and are superseded by this list:
   `Missing thousands separator in number 'TEXT'`. A row is written when a row at its level or above follows; at the end of the
   input only the last row is written, so its callers are lost.
 - xctrace: a row that only names a `tagged-backtrace` by `ref` is not counted, and an unknown `ref` there is no error.
+- xctrace: Rust names are read as in perf. An element with an end tag is never a reference; in a self-closing one a numeric `ref`
+  comes first, and anything else in `ref` does not count. The last backtrace of a row counts, at any depth.
+- Visual Studio: a number has one kind of separator (`4,718.25` is an error). When the tree goes back up, each caller loses the
+  calls of the last row below it, unless it has fewer, and is left out if it has as many before or after that. A line that ends
+  after the level is reported as `Missing function name in line:`.
+- `sample`: a line of nothing but indentation is reported as `Found stack line with only indent characters:`.
+- guess: the first look at the input is ten lines, then twice as much each time. GHC is tried before xctrace.
+- perf: only spaces separate the fields of an event line; square brackets count as brackets when arguments are cut.
+- Attribute file: `g_extra` and `a_extra` are not ignored. They hold `name="value"` pairs, separated by spaces, that are written on
+  the element, whichever it is. A repeated `title` gives no warning.
+- The palette `js`: `node_modules/` anywhere after the first `/` is purple.
+- A label fits if the width in pixels, divided by the font size and then by the font width, leaves room.
+- `flamegraph::Options` has a public field `no_javascript` that its documentation does not show, and the program has the option
+  `--no-javascript`. The script element then holds only eight assignments of option values. These lines were seen as program output
+  by the implementing party, and are the only part of the script element that anyone looked at.
+- While the attribute file was tested, a panic of the original printed `src/flamegraph/attrs.rs:66` and
+  `byte range starts at 1 but ends at 0`.
+- The test files of inferno 0.12.8 are run by `compat/run-upstream-suite.sh`. The names of failing tests, the arguments of one
+  program call and the input data were used to find differences; the test code was not read.

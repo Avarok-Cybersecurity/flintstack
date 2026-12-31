@@ -116,6 +116,9 @@ fn split_level(line: &str) -> io::Result<(usize, &str)> {
         .strip_prefix("    ")
         .ok_or_else(|| invalid(format!("Stack line doesn't start with 4 spaces:\n{line}")))?;
     let text = rest.trim_start_matches([' ', '+', '!', ':', '|']);
+    if text.is_empty() {
+        return Err(invalid(format!("Found stack line with only indent characters:\n{line}")));
+    }
     let indent = rest.len() - text.len();
     if indent % 2 != 0 {
         return Err(invalid(format!("Odd number of indentation characters for line:\n{line}")));

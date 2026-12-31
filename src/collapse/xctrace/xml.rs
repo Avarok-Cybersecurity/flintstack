@@ -81,21 +81,41 @@ fn tag_end(text: &str) -> Option<usize> {
     }
 }
 
-/// The raw value of an attribute.
-pub(super) fn attribute<'a>(mut attributes: &'a str, wanted: &str) -> Option<&'a str> {
-    loop {
-        let equals = memchr::memchr(b'=', attributes.as_bytes())?;
-        let (name, rest) = (&attributes[..equals], attributes[equals + 1..].trim_start());
-        let quote = rest.bytes().next().filter(|byte| matches!(byte, b'"' | b'\''))?;
-        let end = memchr::memchr(quote, &rest.as_bytes()[1..])? + 1;
-        // Tags have a few short attributes; the last word before `=` is the name.
-        let name = name.trim_end();
-        let before = name.strip_suffix(wanted);
-        if before.is_some_and(|before| before.is_empty() || before.ends_with(char::is_whitespace)) {
-            return Some(&rest[1..end]);
+/// The raw values of the attributes that matter, each the first one with its name.
+#[derive(Default)]
+pub(super) struct Attributes<'a> {
+    pub(super) id: Option<&'a str>,
+    pub(super) reference: Option<&'a str>,
+    pub(super) name: Option<&'a str>,
+}
+
+/// Reads the attributes of a tag, up to the first one without a quoted value.
+pub(super) fn attributes(text: &str) -> Attributes<'_> {
+    let mut found = Attributes::default();
+    let mut rest = text;
+    while let Some((name, value, after)) = attribute(rest) {
+        // Several words before `=`: the last one is the name.
+        let slot = match name.as_bytes().rsplit(u8::is_ascii_whitespace).next() {
+            Some(b"id") => Some(&mut found.id),
+            Some(b"ref") => Some(&mut found.reference),
+            Some(b"name") => Some(&mut found.name),
+            _ => None,
+        };
+        if let Some(slot) = slot {
+            slot.get_or_insert(value);
         }
-        attributes = &rest[end + 1..];
+        rest = after;
     }
+    found
+}
+
+/// Everything before the first `=`, the value, and the rest.
+fn attribute(text: &str) -> Option<(&str, &str, &str)> {
+    let equals = text.bytes().position(|byte| byte == b'=')?;
+    let value = text[equals + 1..].trim_start();
+    let quote = *value.as_bytes().first().filter(|byte| matches!(byte, b'"' | b'\''))?;
+    let end = memchr::memchr(quote, &value.as_bytes()[1..])? + 1;
+    Some((text[..equals].trim_end(), &value[1..end], &value[end + 1..]))
 }
 
 /// Decodes the five named entities and character numbers.

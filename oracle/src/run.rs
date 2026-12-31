@@ -71,9 +71,13 @@ impl fmt::Display for Outcome {
     }
 }
 
-/// The text between the script tags belongs to each library and is never shown or compared.
+/// The text between the script tags belongs to each library and is never shown or compared, unless
+/// the option `no_javascript` left only a few values in it.
 fn without_script(svg: String) -> String {
     let (Some(start), Some(end)) = (svg.find("<script"), svg.find("</script>")) else { return svg };
+    if end - start < 700 {
+        return svg;
+    }
     format!("{}{}", &svg[..start], &svg[end..])
 }
 

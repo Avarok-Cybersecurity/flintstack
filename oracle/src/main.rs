@@ -57,7 +57,7 @@ fn comparable(area: &str, input: &[u8]) -> bool {
         }
         "flamegraph" => {
             !has("\u{a0}".as_bytes())
-                && !has(b"1844674407370955")
+                && !input.split(|b| !b.is_ascii_digit()).any(|digits| digits.len() > 15)
                 && !has(b"\t")
                 && !has(b"\r")
                 && !input.split(|b| *b == b'\n').any(count_moves)

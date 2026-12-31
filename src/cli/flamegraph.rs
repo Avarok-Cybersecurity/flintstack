@@ -39,7 +39,7 @@ pub fn program() -> Program {
     }
 }
 
-const OPTIONS: [Opt; 29] = [
+const OPTIONS: [Opt; 30] = [
     Opt::value("colors", "STRING", "Palette [default: hot]").short('c'),
     Opt::value("bgcolors", "STRING", "Background: yellow, blue, green, grey or #RRGGBB"),
     Opt::value("uicolor", "#RRGGBB", "Colour of the text around the graph [default: #000000]"),
@@ -57,6 +57,7 @@ const OPTIONS: [Opt; 29] = [
     Opt::flag("flamechart", "Keep the order of time"),
     Opt::value("base", "STRING", "Start every stack at this function; repeatable").repeats(),
     Opt::flag("pretty-xml", "One element per line"),
+    Opt::flag("no-javascript", "Leave the script out: no zoom and no search"),
     Opt::value("countname", "STRING", "Unit of the counts [default: samples]"),
     Opt::value(
         "nametype",
@@ -141,6 +142,7 @@ fn options<'a>(args: &Args) -> Result<Options<'a>, Failure> {
     opt.reverse_stack_order = args.has("reverse");
     opt.flame_chart = args.has("flamechart");
     opt.pretty_xml = args.has("pretty-xml");
+    opt.no_javascript = args.has("no-javascript");
     if args.has("inverted") {
         opt.direction = Direction::Inverted;
     }

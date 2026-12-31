@@ -20,7 +20,8 @@ pub(super) struct FrameWriter<'o> {
     total: u64,
     /// The unit, escaped.
     unit: Vec<u8>,
-    char_width: f64,
+    font_size: f64,
+    font_width: f64,
     label_offset: f64,
 }
 
@@ -38,7 +39,8 @@ impl<'o> FrameWriter<'o> {
             layout,
             total,
             unit,
-            char_width: opt.font_size as f64 * opt.font_width,
+            font_size: opt.font_size as f64,
+            font_width: opt.font_width,
             label_offset: (100 * LABEL_PAD) as f64 / layout.width as f64,
         }
     }
@@ -95,7 +97,9 @@ impl<'o> FrameWriter<'o> {
         xml.line().raw("<text x=\"").fixed::<4>(x + self.label_offset).raw("%\" y=\"");
         xml.fixed::<2>(self.layout.label_y(frame.depth)).raw("\">");
         if frame.depth > 0 {
-            let room = (self.layout.width as f64 * (width / 100.0) / self.char_width) as usize;
+            let room =
+                self.layout.width as f64 * (width / 100.0) / self.font_size / self.font_width;
+            let room = room as usize;
             label(xml, name, room);
         }
         xml.raw("</text>");

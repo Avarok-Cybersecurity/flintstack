@@ -45,6 +45,7 @@ fn is_java_name(name: &str) -> bool {
 }
 
 fn js(name: &str) -> BasicPalette {
+    let below_a_folder = |text| name.split_once('/').is_some_and(|(_, path)| path.contains(text));
     if !name.is_empty() && name.trim().is_empty() {
         BasicPalette::Green
     } else if name.ends_with(KERNEL) {
@@ -59,9 +60,9 @@ fn js(name: &str) -> BasicPalette {
         BasicPalette::Yellow
     } else if name.contains(':') {
         BasicPalette::Aqua
-    } else if name.contains("/node_modules/") {
+    } else if below_a_folder("node_modules/") {
         BasicPalette::Purple
-    } else if name.split_once('/').is_some_and(|(_, path)| path.contains(".js")) {
+    } else if below_a_folder(".js") {
         BasicPalette::Green
     } else {
         BasicPalette::Red

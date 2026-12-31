@@ -74,29 +74,64 @@ fn read<R: BufRead>(
     stacks: &mut Counts<2>,
     side: usize,
 ) -> io::Result<u64> {
-    let mut total = 0_u64;
-    let mut warned = false;
+    let mut side = Side { opt, stacks, side, total: 0, warned: false };
     let mut line = Vec::new();
-    while reader.read_until(b'\n', &mut line)? > 0 {
-        let text = String::from_utf8_lossy(&line);
+    loop {
+        let ready = reader.fill_buf()?;
+        if ready.is_empty() {
+            break;
+        }
+        let whole = memchr::memrchr(b'\n', ready).map_or(0, |at| at + 1);
+        let used = if line.is_empty() && whole > 0 {
+            side.lines(&ready[..whole]);
+            whole
+        } else {
+            // A line that does not fit into the reader's buffer is put together here.
+            let end = memchr::memchr(b'\n', ready).map_or(ready.len(), |at| at + 1);
+            line.extend_from_slice(&ready[..end]);
+            if line.ends_with(b"\n") {
+                side.lines(&line);
+                line.clear();
+            }
+            end
+        };
+        reader.consume(used);
+    }
+    side.lines(&line);
+    Ok(side.total)
+}
+
+/// One of the two profiles while it is read.
+struct Side<'a> {
+    opt: Options,
+    stacks: &'a mut Counts<2>,
+    side: usize,
+    total: u64,
+    warned: bool,
+}
+
+impl Side<'_> {
+    fn lines(&mut self, block: &[u8]) {
+        let text = String::from_utf8_lossy(block);
+        text.split_inclusive('\n').for_each(|line| self.line(line));
+    }
+
+    fn line(&mut self, text: &str) {
         let mut cut = false;
         let parsed = parse(text.trim_end_matches(['\r', '\n']), &mut cut);
-        if cut && !warned {
-            warned = true;
+        if cut && !self.warned {
+            self.warned = true;
             warn!("The input data has fractional sample counts that will be truncated to integers");
         }
         let Some((stack, count)) = parsed else {
             warn!("Unable to parse line: {text}");
-            line.clear();
-            continue;
+            return;
         };
-        let stack = if opt.strip_hex { strip_hex(stack) } else { Cow::Borrowed(stack) };
-        total = total.wrapping_add(count);
-        let sum = &mut stacks.of(&stack)[side];
+        let stack = if self.opt.strip_hex { strip_hex(stack) } else { Cow::Borrowed(stack) };
+        self.total = self.total.wrapping_add(count);
+        let sum = &mut self.stacks.of(&stack)[self.side];
         *sum = sum.wrapping_add(count);
-        line.clear();
     }
-    Ok(total)
 }
 
 fn parse<'a>(line: &'a str, cut: &mut bool) -> Option<(&'a str, u64)> {
