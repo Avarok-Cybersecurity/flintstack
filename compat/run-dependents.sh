@@ -36,7 +36,7 @@ graph() {
   printf '#!/bin/sh\nexec cat "%s"\n' "$root/docs/spec/cases/perf/all.in" > "$work/perf"
   chmod +x "$work/perf"
   PERF="$work/perf" "$1/target/debug/flamegraph" --perfdata "$work/perf" --deterministic -o "$2.full" >/dev/null
-  sed '/<script/,/<\/script>/d' "$2.full" > "$2"
+  perl -0777 -pe 's/<script.*?<\/script>//sg' "$2.full" > "$2"
   grep -q '<rect' "$2" || { echo "::error::no graph was drawn" >&2; exit 1; }
 }
 
@@ -65,7 +65,7 @@ while IFS='|' read -r name repo commit args; do
   if [ "$drawn" = yes ]; then
     graph "$dir" "$work/$name.flintstack.svg"
     cmp "$work/$name.inferno.svg" "$work/$name.flintstack.svg" || { echo "::error::$name: graphs differ" >&2; exit 1; }
-    echo "$name: draws the same graph, $(grep -c '<rect' "$work/$name.flintstack.svg") lines with frames"
+    echo "$name: draws the same graph, $(grep -o '<rect' "$work/$name.flintstack.svg" | wc -l | tr -d ' ') rectangles"
   fi
   if (cd "$dir" && cargo tree -i inferno >/dev/null 2>&1); then
     echo "::error::$name still builds inferno itself" >&2
