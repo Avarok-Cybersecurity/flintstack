@@ -8,7 +8,7 @@ use crate::util::invalid;
 
 pub(super) enum Event<'a> {
     Start { name: &'a str, attributes: &'a str, empty: bool },
-    End,
+    End { name: &'a str },
     Eof,
 }
 
@@ -47,7 +47,7 @@ impl<'a> Xml<'a> {
         if let Some(name) = tag.strip_prefix('/') {
             let name = name.trim_end();
             return match self.open.pop() {
-                Some(open) if open == name => Ok(Event::End),
+                Some(open) if open == name => Ok(Event::End { name }),
                 Some(open) => Err(broken(&format!("expected </{open}>, found </{name}>"))),
                 None => Err(broken(&format!("</{name}> closes nothing"))),
             };
@@ -70,34 +70,31 @@ impl<'a> Xml<'a> {
 
 /// The `>` that ends a tag; one inside quotes does not.
 fn tag_end(text: &str) -> Option<usize> {
-    let mut quote = None;
-    text.bytes().position(|byte| match quote {
-        Some(open) => {
-            if byte == open {
-                quote = None;
-            }
-            false
+    let text = text.as_bytes();
+    let mut at = 0;
+    loop {
+        at += memchr::memchr3(b'>', b'"', b'\'', &text[at..])?;
+        if text[at] == b'>' {
+            return Some(at);
         }
-        None => {
-            if byte == b'"' || byte == b'\'' {
-                quote = Some(byte);
-            }
-            byte == b'>'
-        }
-    })
+        at += memchr::memchr(text[at], &text[at + 1..])? + 2;
+    }
 }
 
 /// The raw value of an attribute.
 pub(super) fn attribute<'a>(mut attributes: &'a str, wanted: &str) -> Option<&'a str> {
     loop {
-        let (name, rest) = attributes.split_once('=')?;
-        let rest = rest.trim_start();
-        let quote = rest.chars().next().filter(|c| matches!(c, '"' | '\''))?;
-        let (value, rest) = rest[1..].split_once(quote)?;
-        if name.trim() == wanted {
-            return Some(value);
+        let equals = memchr::memchr(b'=', attributes.as_bytes())?;
+        let (name, rest) = (&attributes[..equals], attributes[equals + 1..].trim_start());
+        let quote = rest.bytes().next().filter(|byte| matches!(byte, b'"' | b'\''))?;
+        let end = memchr::memchr(quote, &rest.as_bytes()[1..])? + 1;
+        // Tags have a few short attributes; the last word before `=` is the name.
+        let name = name.trim_end();
+        let before = name.strip_suffix(wanted);
+        if before.is_some_and(|before| before.is_empty() || before.ends_with(char::is_whitespace)) {
+            return Some(&rest[1..end]);
         }
-        attributes = rest;
+        attributes = &rest[end + 1..];
     }
 }
 

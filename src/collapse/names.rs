@@ -87,20 +87,22 @@ pub(super) fn tidy(name: Cow<'_, str>) -> Cow<'_, str> {
     }
 }
 
-/// Where the argument list begins: the first `(` outside of `<>` and `{}` that is neither a Go
-/// method nor an anonymous namespace.
+/// Where the argument list begins: the first `(` outside of brackets that is neither a Go method nor
+/// an anonymous namespace. After a closing bracket too many, one more has to open.
 fn arguments(name: &str) -> Option<usize> {
-    let mut depth = 0_usize;
+    let mut depth = 0_i64;
     let mut previous = 0;
     for (at, byte) in name.bytes().enumerate() {
         match byte {
-            b'<' | b'{' => depth += 1,
-            b'>' | b'}' => depth = depth.checked_sub(1)?,
-            b'(' if depth == 0
-                && previous != b'.'
-                && !name[at..].starts_with("(anonymous namespace)") =>
-            {
-                return Some(at);
+            b'<' | b'{' | b'[' => depth += 1,
+            b'>' | b'}' | b']' | b')' => depth -= 1,
+            b'(' => {
+                let part_of_name =
+                    previous == b'.' || name[at..].starts_with("(anonymous namespace)");
+                if depth == 0 && !part_of_name {
+                    return Some(at);
+                }
+                depth += 1;
             }
             _ => {}
         }
@@ -109,9 +111,11 @@ fn arguments(name: &str) -> Option<usize> {
     None
 }
 
+/// The mark of a function that was inlined into its caller.
+pub(super) const INLINED: &str = "_[i]";
+
 /// The parts of `outer->inlined->inlined`, outermost first, each inlined one marked.
 pub(super) fn push_inlined(out: &mut String, name: &str, mut tidy: impl FnMut(&str) -> String) {
-    const INLINED: &str = "_[i]";
     for (i, part) in name.split("->").enumerate() {
         if i > 0 {
             out.push(';');

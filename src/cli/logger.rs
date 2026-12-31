@@ -12,7 +12,8 @@ impl Log for Stderr {
     fn log(&self, record: &Record<'_>) {
         let level = record.level();
         let pad = if matches!(level, Level::Warn | Level::Info) { " " } else { "" };
-        eprintln!("[{level}{pad} {}] {}", record.target(), record.args());
+        let text = record.args().to_string().replace('\n', "\n    ");
+        eprintln!("[{level}{pad} {}] {text}", record.target());
     }
 
     fn flush(&self) {}

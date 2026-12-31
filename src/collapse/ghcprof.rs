@@ -4,7 +4,8 @@ use log::warn;
 
 use super::text::{read_lossy, Path};
 use super::Collapse;
-use crate::util::count::Stacks;
+use crate::util::count::{self, Counts};
+use crate::util::hash::Seed;
 use crate::util::invalid;
 
 /// Which column of the report is counted.
@@ -54,20 +55,23 @@ impl Collapse for Folder {
         };
         columns.check(&self.opt.source)?;
         lines.next();
-        let mut stacks = Stacks::default();
+        let mut stacks = Counts::<1>::new(Seed::random());
         let mut path = Path::default();
         for line in lines.take_while(|line| !line.trim().is_empty()) {
             let (name, module, cost) = columns.row(line, &self.opt.source);
             let level = name.len() - name.trim_start_matches(' ').len();
-            if !path.set(level, &format!("{module}.{}", name.trim())) {
+            if !path.set(
+                level,
+                &format!("{module}.{}", line.split_whitespace().next().unwrap_or_default()),
+            ) {
                 return Err(invalid(format!("Skipped indentation level at line:\n{line}")));
             }
             let value: f64 =
                 cost.parse().map_err(|_| invalid(format!("Invalid cost field: \"{cost}\"")))?;
             let scale = if matches!(self.opt.source, Source::PercentTime) { 10.0 } else { 1.0 };
-            stacks.add(path.as_str().to_string(), (value * scale) as usize);
+            stacks.add(path.as_str(), (value * scale) as u64);
         }
-        stacks.write(writer)
+        count::write(&[stacks], writer)
     }
 
     fn is_applicable(&mut self, input: &str) -> Option<bool> {
@@ -85,18 +89,32 @@ struct Columns {
 
 impl Columns {
     fn from_header(line: &str) -> Option<Self> {
-        const PAIR: &str = "%time %alloc";
-        if !line.trim_start().starts_with("COST CENTRE") {
+        const WORDS: [&str; 10] = [
+            "COST", "CENTRE", "MODULE", "SRC", "no.", "entries", "%time", "%alloc", "%time",
+            "%alloc",
+        ];
+        let mut starts = [0; WORDS.len()];
+        let mut at = 0;
+        for (i, (word, start)) in WORDS.iter().zip(&mut starts).enumerate() {
+            let rest = &line[at..];
+            let gap = rest.len() - rest.trim_start().len();
+            if (gap == 0 && i > 0) || !rest[gap..].starts_with(word) {
+                return None;
+            }
+            *start = at + gap;
+            at = *start + word.len();
+        }
+        if line[at..].starts_with(|c: char| !c.is_whitespace()) {
             return None;
         }
-        let module = line.find("MODULE")?;
-        line.find("SRC")?;
-        let time = line.find(PAIR)?;
-        let inherited = time + PAIR.len() + line[time + PAIR.len()..].find(PAIR)? + PAIR.len();
-        let ticks = line[inherited..].find("ticks").map(|_| inherited);
-        let after_ticks =
-            line[inherited..].find("ticks").map_or(inherited, |at| inherited + at + 5);
-        let bytes = line[after_ticks..].find("bytes").map(|_| after_ticks);
+        let [_, _, module, _, _, _, time, ..] = starts;
+        let inherited = at;
+        // A column begins where the text before it ends.
+        let column = |word: &str| {
+            let found = inherited + line[inherited..].find(word)?;
+            Some(line[..found].trim_end().len())
+        };
+        let (ticks, bytes) = (column("ticks"), column("bytes"));
         Some(Self { module, time, ticks, bytes })
     }
 
@@ -109,7 +127,7 @@ impl Columns {
         Err(invalid(format!("Expected '{missing}' column but it was not present")))
     }
 
-    /// The cost centre with its indentation, the module and the cost.
+    /// The text before the module column, the module and the cost.
     fn row<'a>(&self, line: &'a str, source: &Source) -> (&'a str, &'a str, &'a str) {
         let from =
             |column: usize| line.char_indices().nth(column).map_or("", |(at, _)| &line[at..]);

@@ -4,7 +4,8 @@ use log::warn;
 
 use super::text::{read_lossy, Path};
 use super::Collapse;
-use crate::util::count::Stacks;
+use crate::util::count::{self, Counts};
+use crate::util::hash::Seed;
 use crate::util::invalid;
 
 /// How to fold a VTune report.
@@ -42,29 +43,31 @@ impl Collapse for Folder {
             warn!("File ended before header");
             return Ok(());
         }
-        let mut stacks = Stacks::default();
+        let mut stacks = Counts::new(Seed::random());
         let mut path = Path::default();
-        for line in lines.filter(|line| !line.trim().is_empty()) {
-            let (function, seconds, module) = parse(line)
-                .ok_or_else(|| invalid(format!("Unable to parse stack line:\n{line}")))?;
+        for line in lines.map(str::trim_end).filter(|line| !line.is_empty()) {
             let level = line.len() - line.trim_start_matches(' ').len();
-            let frame = if self.opt.no_modules || module.is_empty() {
+            if level > path.len() {
+                return Err(invalid(format!("Skipped indentation level at line:\n{line}")));
+            }
+            let broken = || invalid(format!("Unable to parse stack line:\n{line}"));
+            let (function, seconds, module) = parse(line).ok_or_else(broken)?;
+            let module = if self.opt.no_modules { "" } else { module.ok_or_else(broken)? };
+            let frame = if module.is_empty() {
                 function.to_string()
             } else {
                 format!("{module}`{function}")
             };
-            if !path.set(level, &frame) {
-                return Err(invalid(format!("Skipped indentation level at line:\n{line}")));
-            }
+            path.set(level, &frame);
             let seconds: f64 = seconds
                 .parse()
                 .map_err(|_| invalid(format!("Invalid `CPU Time:Self` field: {seconds}")))?;
             let count = (seconds * 1000.0).round() as usize;
             if count > 0 {
-                stacks.set(path.as_str().to_string(), count);
+                *stacks.of(path.as_str()) = [count as u64];
             }
         }
-        stacks.write(writer)
+        count::write(&[stacks], writer)
     }
 
     fn is_applicable(&mut self, input: &str) -> Option<bool> {
@@ -72,13 +75,16 @@ impl Collapse for Folder {
     }
 }
 
-/// Function, own time and module. A function in quotes may hold commas.
-fn parse(line: &str) -> Option<(&str, &str, &str)> {
+/// Function, own time and what follows. A function in quotes may hold commas.
+fn parse(line: &str) -> Option<(&str, &str, Option<&str>)> {
     let line = line.trim_start_matches(' ');
     let (function, rest) = match line.strip_prefix('"') {
         Some(quoted) => quoted.split_once("\",")?,
         None => line.split_once(',')?,
     };
-    let (seconds, module) = rest.split_once(',')?;
+    let (seconds, module) = match rest.split_once(',') {
+        Some((seconds, module)) => (seconds, Some(module)),
+        None => (rest, None),
+    };
     Some((function, seconds, module))
 }

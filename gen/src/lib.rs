@@ -2,6 +2,8 @@
 //! a failing comparison can be reproduced anywhere.
 #![forbid(unsafe_code)]
 
+mod formats;
+
 use std::fmt::Write;
 
 /// SplitMix64: small, seedable and stable across platforms.
@@ -58,10 +60,17 @@ pub struct Workload {
     symbols: Vec<String>,
     min_depth: usize,
     max_depth: usize,
+    /// How often a function calls something else than usual, in 1/64.
+    spread: usize,
 }
 
 impl Workload {
-    pub fn new(seed: u64, symbols: usize, min_depth: usize, max_depth: usize) -> Self {
+    pub fn new(
+        seed: u64,
+        symbols: usize,
+        (min_depth, max_depth): (usize, usize),
+        spread: usize,
+    ) -> Self {
         let mut rng = Rng::new(seed);
         let symbols = (0..symbols)
             .map(|i| {
@@ -70,7 +79,7 @@ impl Workload {
                 format!("{module}::{function}{i}")
             })
             .collect();
-        Self { rng, symbols, min_depth, max_depth }
+        Self { rng, symbols, min_depth, max_depth, spread }
     }
 
     /// One stack, outermost frame first, as indexes into the symbol table.
@@ -78,8 +87,10 @@ impl Workload {
         let depth = self.min_depth + self.rng.below(self.max_depth - self.min_depth + 1);
         let mut stack = vec![0];
         while stack.len() < depth {
-            // Branch 0 is taken half the time, branch 1 a quarter, and so on up to 3.
-            let branch = (self.rng.next_u64() | 8).trailing_zeros() as u64;
+            // Mostly branch 0; otherwise branch 1 half the time, branch 2 a quarter, and so on.
+            let usual = self.rng.below(64) >= self.spread;
+            let other = u64::from((self.rng.next_u64() | 8).trailing_zeros()) + 1;
+            let branch = if usual { 0 } else { other };
             let parent = stack[stack.len() - 1] as u64;
             let mut child = Rng::new((parent << 16) ^ ((stack.len() as u64) << 8) ^ branch);
             stack.push(child.below(self.symbols.len()));

@@ -73,12 +73,18 @@ impl Collapse for Folder {
     }
 
     fn is_applicable(&mut self, input: &str) -> Option<bool> {
-        let mut lines = input.lines().filter(|line| !line.starts_with('#'));
-        let first = lines.find(|line| !line.trim().is_empty())?;
-        if event::parse(first.as_bytes()).is_none() {
-            return Some(false);
+        let mut in_sample = false;
+        for line in input.lines().filter(|line| !line.trim_start().starts_with('#')) {
+            if line.trim().is_empty() {
+                in_sample = false;
+            } else if in_sample {
+                return Some(frame::parse(line.as_bytes()).is_some());
+            } else if event::parse(line.trim().as_bytes()).is_some() {
+                in_sample = true;
+            } else {
+                return Some(false);
+            }
         }
-        let frame = lines.next()?;
-        Some(frame::parse(frame.as_bytes()).is_some())
+        None
     }
 }

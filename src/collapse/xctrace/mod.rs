@@ -1,13 +1,13 @@
 mod xml;
 
-use std::borrow::Cow;
-use std::collections::HashMap;
 use std::io::{self, BufRead, Write};
 
+use super::stacks::{self, Stacks};
 use super::text::read_lossy;
 use super::Collapse;
-use crate::util::count::Stacks;
+use crate::util::hash::Seed;
 use crate::util::invalid;
+use crate::util::table::SliceTable;
 use xml::{Event, Xml};
 
 /// Folds the `time-profile` table that `xcrun xctrace export` writes as XML. Every row counts 1.
@@ -23,163 +23,178 @@ impl Collapse for Folder {
         W: Write,
     {
         let text = read_lossy(reader)?;
-        let mut profile = Profile::default();
+        let mut profile = Profile::new(Seed::random());
         profile.read(&mut Xml::new(&text))?;
-        profile.stacks()?.write(writer)
+        stacks::write(&[profile.stacks()?], writer)
     }
 
     fn is_applicable(&mut self, input: &str) -> Option<bool> {
-        let declaration = input.find("<?xml")?;
-        input[declaration..].contains("<trace-query-result").then_some(true)
+        let (_, after) = input.split_once("<?xml version=\"")?;
+        after.find("?>")?;
+        let (_, root) = input.split_once("<trace-query-result")?;
+        (!root.is_empty()).then_some(true)
     }
 }
 
 /// Elements are written once with an `id` and named by `ref` afterwards. A row that only names a
 /// tagged backtrace is not counted, as in the original.
-#[derive(Default)]
-struct Profile<'a> {
-    frames: HashMap<u64, Cow<'a, str>>,
-    /// Frame ids, leaf first.
-    backtraces: HashMap<u64, Vec<u64>>,
-    /// Rows per backtrace.
-    rows: HashMap<u64, usize>,
+struct Profile {
+    seed: Seed,
+    /// The numbers of frames in the file, here called 0, 1, 2 and so on.
+    frame_ids: SliceTable<u64>,
+    /// The unit in `stacks` of each frame, once its name is known.
+    units: Vec<Option<u32>>,
+    backtrace_ids: SliceTable<u64>,
+    backtraces: Vec<Backtrace>,
+    /// The frames of all backtraces, leaf first.
+    frames: Vec<u32>,
+    stacks: Stacks,
+}
+
+#[derive(Clone, Copy)]
+struct Backtrace {
+    start: usize,
+    end: usize,
+    rows: u64,
 }
 
 fn unexpected_end() -> io::Error {
     invalid("Unexpected EOF")
 }
 
-impl<'a> Profile<'a> {
-    fn read(&mut self, xml: &mut Xml<'a>) -> io::Result<()> {
-        let mut depth = 0_usize;
-        let mut in_result = false;
+impl Profile {
+    fn new(seed: Seed) -> Self {
+        Self {
+            seed,
+            frame_ids: SliceTable::new(),
+            units: Vec::new(),
+            backtrace_ids: SliceTable::new(),
+            backtraces: Vec::new(),
+            frames: Vec::new(),
+            stacks: Stacks::new(seed),
+        }
+    }
+
+    fn read(&mut self, xml: &mut Xml<'_>) -> io::Result<()> {
         loop {
             match xml.next()? {
-                Event::Start { name, empty, .. } => {
-                    if depth == 0 && name == ROOT {
-                        in_result = true;
-                    }
-                    if name == "row" && in_result && !empty {
-                        self.row(xml)?;
-                    } else if !empty {
-                        depth += 1;
-                    } else if depth == 0 && in_result {
-                        return Ok(());
-                    }
-                }
-                Event::End => {
-                    depth = depth.saturating_sub(1);
-                    if depth == 0 && in_result {
-                        return Ok(());
-                    }
-                }
+                Event::Start { name: ROOT, empty: true, .. } => return Ok(()),
+                Event::Start { name: ROOT, .. } => break,
+                Event::Start { .. } | Event::End { .. } => {}
+                Event::Eof => return Err(unexpected_end()),
+            }
+        }
+        loop {
+            match xml.next()? {
+                Event::Start { name: "row", empty: false, .. } => self.row(xml)?,
+                Event::End { name: ROOT } => return Ok(()),
+                Event::Start { .. } | Event::End { .. } => {}
                 Event::Eof => return Err(unexpected_end()),
             }
         }
     }
 
-    /// Everything up to the end of the row. The first backtrace counts.
-    fn row(&mut self, xml: &mut Xml<'a>) -> io::Result<()> {
+    /// Everything up to the end of the row. Its last backtrace counts.
+    fn row(&mut self, xml: &mut Xml<'_>) -> io::Result<()> {
         let mut found = None;
-        self.children(xml, &mut found)?;
-        if let Some(id) = found {
-            *self.rows.entry(id).or_insert(0) += 1;
+        let mut depth = 0_usize;
+        loop {
+            match xml.next()? {
+                Event::Start { name: "backtrace", attributes, empty } => {
+                    found = Some(self.backtrace(xml, attributes, empty)?);
+                }
+                Event::Start { empty, .. } => depth += usize::from(!empty),
+                Event::End { .. } if depth == 0 => break,
+                Event::End { .. } => depth -= 1,
+                Event::Eof => return Err(unexpected_end()),
+            }
+        }
+        if let Some(backtrace) = found {
+            self.backtraces[backtrace].rows += 1;
         }
         Ok(())
     }
 
-    fn children(&mut self, xml: &mut Xml<'a>, found: &mut Option<u64>) -> io::Result<()> {
-        loop {
-            let (name, attributes, empty) = match xml.next()? {
-                Event::Start { name, attributes, empty } => (name, attributes, empty),
-                Event::End => return Ok(()),
-                Event::Eof => return Err(unexpected_end()),
-            };
-            match name {
-                "backtrace" => {
-                    let id = self.backtrace(xml, attributes, empty)?;
-                    found.get_or_insert(id);
-                }
-                _ if !empty => self.children(xml, found)?,
-                _ => {}
-            }
+    fn backtrace(&mut self, xml: &mut Xml<'_>, attributes: &str, empty: bool) -> io::Result<usize> {
+        let start = self.frames.len();
+        if !empty {
+            self.read_frames(xml)?;
         }
+        let Some(id) = number(attributes, "id")? else {
+            self.frames.truncate(start);
+            let id = number(attributes, "ref")?;
+            let id = id.ok_or_else(|| invalid("No id found in attributes"))?;
+            let known = self.backtrace_ids.find(self.seed.id(id), &[&[id]]);
+            let known = known.ok_or_else(|| invalid(format!("Invalid backtrace ref id: {id}")))?;
+            return Ok(known as usize);
+        };
+        let (index, new) = self.backtrace_ids.insert(self.seed.id(id), &[&[id]]);
+        let index = index as usize;
+        if new {
+            self.backtraces.push(Backtrace { start: 0, end: 0, rows: 0 });
+        }
+        let end = self.frames.len();
+        self.backtraces[index] = Backtrace { start, end, ..self.backtraces[index] };
+        Ok(index)
     }
 
-    fn backtrace(
-        &mut self,
-        xml: &mut Xml<'a>,
-        attributes: &'a str,
-        empty: bool,
-    ) -> io::Result<u64> {
-        if let Some(id) = number(attributes, "ref")? {
-            if !self.backtraces.contains_key(&id) {
-                return Err(bad_backtrace(id));
-            }
-            if !empty {
-                self.frames(xml)?;
-            }
-            return Ok(id);
-        }
-        let id = number(attributes, "id")?.ok_or_else(|| invalid("No id found in attributes"))?;
-        let frames = if empty { Vec::new() } else { self.frames(xml)? };
-        self.backtraces.insert(id, frames);
-        Ok(id)
-    }
-
-    /// The frames up to the end of a backtrace.
-    fn frames(&mut self, xml: &mut Xml<'a>) -> io::Result<Vec<u64>> {
-        let mut frames = Vec::new();
+    /// Adds the frames up to the end of a backtrace.
+    fn read_frames(&mut self, xml: &mut Xml<'_>) -> io::Result<()> {
         let mut depth = 0_usize;
         loop {
             match xml.next()? {
                 Event::Start { name, attributes, empty } => {
                     if name == "frame" && depth == 0 {
-                        frames.push(self.frame(attributes)?);
+                        let frame = self.frame(attributes)?;
+                        self.frames.push(frame);
                     }
                     depth += usize::from(!empty);
                 }
-                Event::End if depth == 0 => return Ok(frames),
-                Event::End => depth -= 1,
+                Event::End { .. } if depth == 0 => return Ok(()),
+                Event::End { .. } => depth -= 1,
                 Event::Eof => return Err(unexpected_end()),
             }
         }
     }
 
-    fn frame(&mut self, attributes: &'a str) -> io::Result<u64> {
-        if let Some(id) = number(attributes, "ref")? {
-            return Ok(id);
-        }
+    fn frame(&mut self, attributes: &str) -> io::Result<u32> {
         let name = xml::attribute(attributes, "name");
         let (Some(id), Some(name)) = (number(attributes, "id")?, name) else {
-            return Err(invalid("Get ref_id or attributes of frame failed."));
+            let id = number(attributes, "ref")?;
+            let id = id.ok_or_else(|| invalid("Get ref_id or attributes of frame failed."))?;
+            return Ok(self.frame_index(id));
         };
-        if self.frames.insert(id, xml::unescape(name)?).is_some() {
+        let name = xml::unescape(name)?;
+        let index = self.frame_index(id);
+        let (unit, _) = self.stacks.unit(0, [name.as_bytes(), b""], |out| out.push_str(&name));
+        if self.units[index as usize].replace(unit).is_some() {
             return Err(invalid(format!("Repeated frame id in xctrace output: FrameId({id})")));
         }
-        Ok(id)
+        Ok(index)
     }
 
-    fn stacks(&self) -> io::Result<Stacks> {
-        let mut stacks = Stacks::default();
-        for (id, &count) in &self.rows {
-            let mut stack = String::new();
-            for (i, frame) in self.backtraces[id].iter().rev().enumerate() {
-                let name = self.frames.get(frame);
-                let name = name.ok_or_else(|| invalid(format!("Invalid frame ref id: {frame}")))?;
-                if i > 0 {
-                    stack.push(';');
-                }
-                stack.push_str(name);
-            }
-            stacks.add(stack, count);
+    fn frame_index(&mut self, id: u64) -> u32 {
+        let (index, new) = self.frame_ids.insert(self.seed.id(id), &[&[id]]);
+        if new {
+            self.units.push(None);
         }
-        Ok(stacks)
+        index
     }
-}
 
-fn bad_backtrace(id: u64) -> io::Error {
-    invalid(format!("Invalid backtrace ref id: {id}"))
+    fn stacks(mut self) -> io::Result<Stacks> {
+        let mut units = Vec::new();
+        for backtrace in self.backtraces.iter().filter(|backtrace| backtrace.rows > 0) {
+            units.clear();
+            for &frame in &self.frames[backtrace.start..backtrace.end] {
+                units.push(self.units[frame as usize].ok_or_else(|| {
+                    let id = self.frame_ids.get(frame)[0];
+                    invalid(format!("Invalid frame ref id: {id}"))
+                })?);
+            }
+            self.stacks.add(&units, backtrace.rows);
+        }
+        Ok(self.stacks)
+    }
 }
 
 fn number(attributes: &str, name: &str) -> io::Result<Option<u64>> {

@@ -17,6 +17,8 @@ mod kind {
     pub(super) const PROCESS: u8 = 0;
     pub(super) const FRAME: u8 = 1;
     pub(super) const JAVA_FRAME: u8 = 2;
+    /// Added for a frame without a symbol, whose text begins with its address.
+    pub(super) const ADDRESS: u8 = 4;
 }
 
 /// What a unit does to its stack.
@@ -83,7 +85,7 @@ impl<'o> Reader<'o> {
 
     fn start_sample(&mut self, line: &[u8]) {
         let Some(event) = event::parse(line) else {
-            warn!("Weird event line: {}", String::from_utf8_lossy(line));
+            warn!("Weird event line: {}", String::from_utf8_lossy(line).trim_end());
             return;
         };
         let counted = match (event.name, &self.filter) {
@@ -97,11 +99,10 @@ impl<'o> Reader<'o> {
             self.state = State::Counted { process, java, count: event.period };
             if !event.frame.is_empty() {
                 self.add_frame(event.frame, java);
+                self.end_sample();
             }
         }
-        if !event.frame.is_empty() {
-            self.end_sample();
-        }
+        // An ignored sample ends at a blank line even if its frame was on this one, as in the original.
     }
 
     /// The unit for the process, with its numbers if they are wanted.
@@ -136,16 +137,20 @@ impl<'o> Reader<'o> {
     }
 
     fn add_frame(&mut self, text: &[u8], java: bool) {
-        let Some(line) = frame::parse(text) else {
-            warn!("Weird stack line: {}", String::from_utf8_lossy(text));
-            return;
-        };
         if self.has_base {
             return;
         }
-        let kind = if java { kind::JAVA_FRAME } else { kind::FRAME };
+        let Some(line) = frame::parse(text) else {
+            warn!("Weird stack line: {}", String::from_utf8_lossy(text).trim_end());
+            return;
+        };
+        let mut kind = if java { kind::JAVA_FRAME } else { kind::FRAME };
         let shows_address = self.opt.include_addrs && line.symbol == UNKNOWN;
-        let name = if shows_address { line.address_and_symbol } else { line.symbol };
+        let mut name = line.symbol;
+        if shows_address {
+            name = line.address_and_symbol;
+            kind |= kind::ADDRESS;
+        }
         let (unit, new) = self.stacks.unit(kind, [name, line.module], |out| {
             frame::push_frames(out, &line, self.opt, java);
         });

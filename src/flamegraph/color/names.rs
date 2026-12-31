@@ -24,7 +24,7 @@ fn java(name: &str) -> BasicPalette {
         BasicPalette::Aqua
     } else if name.ends_with(KERNEL) {
         BasicPalette::Orange
-    } else if name.contains("::") {
+    } else if name.contains("::") || is_objective_c(name) {
         BasicPalette::Yellow
     } else if is_java_name(name) {
         BasicPalette::Green
@@ -33,13 +33,15 @@ fn java(name: &str) -> BasicPalette {
     }
 }
 
+fn is_objective_c(name: &str) -> bool {
+    name.starts_with("-[") || name.starts_with("+[")
+}
+
 fn is_java_name(name: &str) -> bool {
-    let first = |s: &str| s.bytes().next().is_some_and(|b| b.is_ascii_uppercase());
-    let class = match name.strip_prefix('L') {
-        Some(rest) => first(rest),
-        None => first(name),
-    };
-    class || name.contains('/') || (name.contains('.') && !name.starts_with('['))
+    let class = name.strip_prefix('L').unwrap_or(name);
+    class.starts_with(|c: char| c.is_ascii_uppercase())
+        || name.contains('/')
+        || (name.contains('.') && !class.starts_with('['))
 }
 
 fn js(name: &str) -> BasicPalette {

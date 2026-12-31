@@ -1,0 +1,17 @@
+[package]
+name = "flintstack-bench"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Benchmarks of flintstack against inferno 0.12.8, one measurement per process."
+license = "MIT OR Apache-2.0"
+
+[workspace]
+
+[dependencies]
+flintstack = { path = "..", default-features = false, features = ["multithreaded", "nameattr"] }
+flintstack-gen = { path = "../gen" }
+inferno = { version = "=0.12.8", default-features = false, features = ["multithreaded", "nameattr"] }
+
+[profile.release]
+codegen-units = 1

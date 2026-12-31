@@ -52,13 +52,10 @@ where
                  The `no_sort` option is being ignored."
             );
         }
-        reversed = lines::reversed(&lines);
-        lines = lines::read(&Options::default(), reversed.lines())?;
+        reversed = lines::reversed_text(&lines);
+        lines = lines::over_text(&reversed, &lines);
         lines::sort(&mut lines);
     } else {
-        if !opt.base.is_empty() && !opt.no_sort && !opt.flame_chart {
-            lines::cut_to_base(&opt.base, &mut lines);
-        }
         lines::order(opt, &mut lines);
     }
 

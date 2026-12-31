@@ -4,7 +4,8 @@ use log::warn;
 
 use super::text::{read_lossy, Path};
 use super::{names, Collapse};
-use crate::util::count::Stacks;
+use crate::util::count::{self, Counts};
+use crate::util::hash::Seed;
 use crate::util::invalid;
 
 /// How to fold the output of `sample`.
@@ -42,7 +43,7 @@ impl Collapse for Folder {
             warn!("File ended before start of call graph");
             return Ok(());
         }
-        let mut stacks = Stacks::default();
+        let mut stacks = Counts::new(Seed::random());
         let mut path = Path::default();
         let mut count = 0;
         loop {
@@ -54,18 +55,26 @@ impl Collapse for Folder {
             if line.trim().is_empty() {
                 continue;
             }
-            let (level, samples, frame) = parse(line)?;
+            let line = line.trim_end();
+            let (level, text) = split_level(line)?;
+            if level > path.len() {
+                return Err(invalid(format!("Skipped indentation level at line:\n{line}")));
+            }
+            let (samples, frame) = text
+                .split_once(' ')
+                .ok_or_else(|| invalid(format!("Unable to parse stack line:\n{line}")))?;
+            let samples = samples
+                .parse()
+                .map_err(|_| invalid(format!("Invalid samples field: {samples}")))?;
             // Only a line without children is a stack of its own.
             if path.len() > 0 && level < path.len() {
                 end_stack(&mut stacks, &path, count);
             }
-            if !path.set(level, &self.name(frame)) {
-                return Err(invalid(format!("Skipped indentation level at line:\n{line}")));
-            }
+            path.set(level, &self.name(frame));
             count = samples;
         }
         end_stack(&mut stacks, &path, count);
-        stacks.write(writer)
+        count::write(&[stacks], writer)
     }
 
     fn is_applicable(&mut self, input: &str) -> Option<bool> {
@@ -95,14 +104,14 @@ const WAITING: [&str; 10] = [
     "semaphore_wait_trap",
 ];
 
-fn end_stack(stacks: &mut Stacks, path: &Path, count: usize) {
+fn end_stack(stacks: &mut Counts<1>, path: &Path, count: usize) {
     if !WAITING.iter().any(|name| path.as_str().ends_with(name)) {
-        stacks.set(path.as_str().to_string(), count);
+        *stacks.of(path.as_str()) = [count as u64];
     }
 }
 
-/// Level, samples and the text of the function.
-fn parse(line: &str) -> io::Result<(usize, usize, &str)> {
+/// The level and the text after the indentation.
+fn split_level(line: &str) -> io::Result<(usize, &str)> {
     let rest = line
         .strip_prefix("    ")
         .ok_or_else(|| invalid(format!("Stack line doesn't start with 4 spaces:\n{line}")))?;
@@ -111,23 +120,18 @@ fn parse(line: &str) -> io::Result<(usize, usize, &str)> {
     if indent % 2 != 0 {
         return Err(invalid(format!("Odd number of indentation characters for line:\n{line}")));
     }
-    let (samples, frame) = text
-        .split_once(' ')
-        .ok_or_else(|| invalid(format!("Unable to parse stack line:\n{line}")))?;
-    let samples =
-        samples.parse().map_err(|_| invalid(format!("Invalid samples field: {samples}")))?;
-    Ok((indent / 2, samples, frame))
+    Ok((indent / 2, text))
 }
 
 impl Folder {
     fn name(&self, frame: &str) -> String {
         let function = names::demangle(frame.split('(').next().unwrap_or_default().trim_end());
-        if self.opt.no_modules || !frame.contains(')') {
+        let module = frame.rsplit_once("(in ").map_or(frame, |(_, module)| module);
+        let module = module.split_once(')').map_or("", |(module, _)| module);
+        let module = module.strip_suffix(".dylib").unwrap_or(module);
+        if self.opt.no_modules || module.is_empty() {
             return function.into_owned();
         }
-        let module = frame.rsplit_once("(in ").map_or(frame, |(_, module)| module);
-        let module = module.split(')').next().unwrap_or_default();
-        let module = module.strip_suffix(".dylib").unwrap_or(module);
         format!("{module}`{function}")
     }
 }

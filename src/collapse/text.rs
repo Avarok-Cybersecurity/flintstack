@@ -2,12 +2,28 @@
 
 use std::io::{self, BufRead};
 
+use crate::util::not_utf8;
+
 /// The whole input as lines without their line breaks; bytes that are not UTF-8 are replaced.
 pub(super) fn read_lossy<R: BufRead>(mut reader: R) -> io::Result<String> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
     Ok(String::from_utf8(bytes)
         .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()))
+}
+
+/// Hands every line to `take`, up to the first one that is not UTF-8.
+pub(super) fn for_lines(
+    block: &[u8],
+    mut take: impl FnMut(&str) -> io::Result<()>,
+) -> io::Result<()> {
+    let valid = match std::str::from_utf8(block) {
+        Ok(text) => return text.lines().try_for_each(take),
+        Err(e) => &block[..e.valid_up_to()],
+    };
+    let lines = &valid[..memchr::memrchr(b'\n', valid).map_or(0, |at| at + 1)];
+    std::str::from_utf8(lines).unwrap_or_default().lines().try_for_each(&mut take)?;
+    Err(not_utf8())
 }
 
 /// The stack of open frames of a format that shows depth by indentation.

@@ -4,64 +4,61 @@ use std::borrow::Cow;
 
 use super::super::names;
 use super::Options;
-use crate::util::{trim, trim_end, trim_start};
+use crate::util::{trim, trim_start};
 
 pub(super) struct FrameLine<'a> {
     /// From the address to the end of the symbol.
     pub(super) address_and_symbol: &'a [u8],
     /// Without the offset.
     pub(super) symbol: &'a [u8],
-    /// The module in its brackets.
+    /// The module in its brackets, with the space before it.
     pub(super) module: &'a [u8],
 }
 
 pub(super) const UNKNOWN: &[u8] = b"[unknown]";
 
+/// The module is the last word. `None` if a part is missing.
 pub(super) fn parse(line: &[u8]) -> Option<FrameLine<'_>> {
     let line = trim(line);
-    let inside = line.strip_suffix(b")")?;
-    let bracket = memchr::memrchr(b'(', inside)?;
-    if inside[bracket..].iter().any(u8::is_ascii_whitespace) {
+    let space = memchr::memrchr(b' ', line)?;
+    let module = &line[space..];
+    if !module.starts_with(b" (") || !module.ends_with(b")") {
         return None;
     }
-    let head = &line[..bracket];
-    let left = trim_end(head);
-    if left.len() == head.len() {
-        return None;
-    }
-    let gap = left.iter().position(u8::is_ascii_whitespace)?;
-    let symbol = without_offset(trim_start(&left[gap..]));
-    let end = symbol.as_ptr_range().end as usize - left.as_ptr() as usize;
-    Some(FrameLine { address_and_symbol: &left[..end], symbol, module: &line[bracket..] })
+    let head = &line[..space];
+    let address = memchr::memchr(b' ', head)?;
+    let gap = &head[address..];
+    let symbol = match trim(gap) {
+        [] => &gap[..1],
+        symbol => symbol,
+    };
+    let start = match trim_start(gap) {
+        [] => address,
+        rest => head.len() - rest.len(),
+    };
+    let symbol = without_offset(symbol);
+    Some(FrameLine { address_and_symbol: &line[..start + symbol.len()], symbol, module })
 }
 
 /// Removes `+0x1f` from the end.
 fn without_offset(symbol: &[u8]) -> &[u8] {
     let digits = symbol.iter().rev().take_while(|b| b.is_ascii_hexdigit()).count();
-    match symbol[..symbol.len() - digits].strip_suffix(b"+0x") {
-        Some(name) if digits > 0 => name,
-        _ => symbol,
-    }
+    symbol[..symbol.len() - digits].strip_suffix(b"+0x").unwrap_or(symbol)
 }
 
 /// Appends the frames of a line.
 pub(super) fn push_frames(out: &mut String, line: &FrameLine<'_>, opt: &Options, java: bool) {
-    let module = String::from_utf8_lossy(&line.module[1..line.module.len() - 1]);
+    let module = String::from_utf8_lossy(&line.module[2..line.module.len() - 1]);
     let file = module.rsplit('/').next().unwrap_or_default();
-    let mut symbol = String::from_utf8_lossy(line.symbol);
-    if line.symbol == UNKNOWN {
-        let name = if module == "[unknown]" { "unknown" } else { file };
-        symbol = Cow::Owned(if opt.include_addrs {
-            let end = line.address_and_symbol.iter().position(u8::is_ascii_whitespace).unwrap_or(0);
-            format!("[{name} <{}>]", String::from_utf8_lossy(&line.address_and_symbol[..end]))
-        } else {
-            format!("[{name}]")
-        });
-    }
+    let symbol = String::from_utf8_lossy(line.symbol);
     let mark = annotation(&module, file, opt);
     let mut first = true;
     names::push_inlined(out, &names::demangle(&symbol), |part| {
-        let name = names::tidy(Cow::Borrowed(part));
+        let name = names::tidy(if part.as_bytes() == UNKNOWN {
+            Cow::Owned(unknown(line, &module, file, opt.include_addrs))
+        } else {
+            Cow::Borrowed(part)
+        });
         let mut name = match name.strip_prefix('L') {
             Some(class) if java && name.contains('/') => class.to_string(),
             _ => name.into_owned(),
@@ -73,29 +70,41 @@ pub(super) fn push_frames(out: &mut String, line: &FrameLine<'_>, opt: &Options,
     });
 }
 
+/// The file of a frame without a symbol, with its address if wanted.
+fn unknown(line: &FrameLine<'_>, module: &str, file: &str, include_address: bool) -> String {
+    let name = if module == "[unknown]" { "unknown" } else { file };
+    if !include_address {
+        return format!("[{name}]");
+    }
+    let end = memchr::memchr(b' ', line.address_and_symbol).unwrap_or(0);
+    format!("[{name} <{}>]", String::from_utf8_lossy(&line.address_and_symbol[..end]).trim_end())
+}
+
 const JIT: &str = "_[j]";
 const KERNEL: &str = "_[k]";
 
 fn annotation(module: &str, file: &str, opt: &Options) -> &'static str {
     let kernel = (module.starts_with('[') && module != "[unknown]")
         || module.ends_with(".ko")
-        || file.starts_with("vmlinux");
+        || is_vmlinux(file);
     if opt.annotate_kernel && kernel {
         KERNEL
-    } else if opt.annotate_jit && is_jit(module, file) {
+    } else if opt.annotate_jit && is_jit(module) {
         JIT
     } else {
         ""
     }
 }
 
-/// `/tmp/perf-7.map` or `jitted-7-1.so`
-fn is_jit(module: &str, file: &str) -> bool {
-    let number = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    let between = |text: &'_ str, start, end| -> Option<String> {
-        Some(text.strip_prefix(start)?.strip_suffix(end)?.to_string())
-    };
-    between(module, "/tmp/perf-", ".map").is_some_and(|n| number(&n))
-        || between(file, "jitted-", ".so")
-            .is_some_and(|n| n.split_once('-').is_some_and(|(a, b)| number(a) && number(b)))
+/// `vmlinux`, or with a version: `vmlinux-6.1.0`.
+fn is_vmlinux(file: &str) -> bool {
+    let version =
+        |rest: &str| rest.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b));
+    file.rsplit_once("vmlinux").is_some_and(|(_, rest)| version(rest))
+}
+
+/// `/tmp/perf-7.map` or `/tmp/jitted-7-1.so`
+fn is_jit(module: &str) -> bool {
+    (module.starts_with("/tmp/perf-") && module.ends_with(".map"))
+        || (module.contains("/jitted-") && module.ends_with(".so"))
 }

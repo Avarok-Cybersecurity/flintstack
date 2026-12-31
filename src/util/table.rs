@@ -31,34 +31,47 @@ impl<T: Copy + Eq> SliceTable<T> {
         &self.items[e.start..e.start + e.len]
     }
 
+    /// The index of the concatenation of `parts`.
+    pub(crate) fn find(&self, hash: u64, parts: &[&[T]]) -> Option<u32> {
+        self.slot(hash, parts).ok()
+    }
+
     /// Finds or adds the concatenation of `parts`. Returns its index and whether it is new.
     pub(crate) fn insert(&mut self, hash: u64, parts: &[&[T]]) -> (u32, bool) {
-        let len = parts.iter().map(|p| p.len()).sum();
-        let mask = self.slots.len() - 1;
-        let mut at = hash as usize & mask;
-        loop {
-            let slot = self.slots[at];
-            if slot == EMPTY {
-                break;
-            }
-            let e = &self.entries[slot as usize];
-            if e.hash == hash && e.len == len && self.is_concat(e.start, parts) {
-                return (slot, false);
-            }
-            at = (at + 1) & mask;
-        }
+        let at = match self.slot(hash, parts) {
+            Ok(index) => return (index, false),
+            Err(at) => at,
+        };
         let index = u32::try_from(self.entries.len()).ok().filter(|&i| i != EMPTY);
         let index = index.expect("fewer than 2^32 - 1 distinct entries");
         let start = self.items.len();
         for part in parts {
             self.items.extend_from_slice(part);
         }
-        self.entries.push(Entry { hash, start, len });
+        self.entries.push(Entry { hash, start, len: self.items.len() - start });
         self.slots[at] = index;
         if self.entries.len() * 2 > self.slots.len() {
             self.grow();
         }
         (index, true)
+    }
+
+    /// The index of an entry, or the free slot where it belongs.
+    fn slot(&self, hash: u64, parts: &[&[T]]) -> Result<u32, usize> {
+        let len = parts.iter().map(|p| p.len()).sum();
+        let mask = self.slots.len() - 1;
+        let mut at = hash as usize & mask;
+        loop {
+            let index = self.slots[at];
+            if index == EMPTY {
+                return Err(at);
+            }
+            let e = &self.entries[index as usize];
+            if e.hash == hash && e.len == len && self.is_concat(e.start, parts) {
+                return Ok(index);
+            }
+            at = (at + 1) & mask;
+        }
     }
 
     fn is_concat(&self, mut start: usize, parts: &[&[T]]) -> bool {
@@ -96,8 +109,10 @@ mod tests {
         }
         for (i, name) in names.iter().enumerate() {
             assert_eq!(table.insert(7, &[name.as_bytes()]), (i as u32, false));
+            assert_eq!(table.find(7, &[name.as_bytes()]), Some(i as u32));
             assert_eq!(table.get(i as u32), name.as_bytes());
         }
+        assert_eq!(table.find(7, &[b"other"]), None);
         assert_eq!(table.len(), 500);
     }
 }

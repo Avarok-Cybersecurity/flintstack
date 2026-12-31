@@ -40,6 +40,10 @@ impl Seed {
         mix(hash ^ last, K ^ self.0)
     }
 
+    pub(crate) fn id(self, id: u64) -> u64 {
+        mix(id ^ self.0, K)
+    }
+
     pub(crate) fn combine(self, a: u64, b: u64) -> u64 {
         mix(a ^ self.0, b ^ K)
     }

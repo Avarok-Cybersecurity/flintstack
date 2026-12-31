@@ -90,7 +90,10 @@ fn grey(level: u8) -> Color {
 /// Wide frames are red, narrow ones fade to white.
 fn by_width(width: u64, total: u64) -> Color {
     let share = (2000.0 * (width as f64 / total as f64).sqrt()) as u32;
-    let level = (500_000_u32.saturating_sub(150 * share) / 2000) as u8;
+    if share == 0 {
+        return grey(250);
+    }
+    let level = (100 + 150 * (2000 - i64::from(share)) / 2000) as u8;
     Color { r: 255, g: level, b: level }
 }
 

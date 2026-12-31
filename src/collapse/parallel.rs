@@ -25,6 +25,9 @@ pub(super) fn run<R: BufRead, T: Worker>(mut reader: R, workers: &mut [T]) -> io
     let size = SHARE * workers.len();
     let mut block = Vec::with_capacity(size + size / 4);
     loop {
+        if block.is_empty() {
+            whole_blocks(&mut reader, size, workers)?;
+        }
         let wanted = block.len() + size;
         let read = (&mut reader).take(size as u64).read_to_end(&mut block)?;
         if read == 0 {
@@ -37,6 +40,23 @@ pub(super) fn run<R: BufRead, T: Worker>(mut reader: R, workers: &mut [T]) -> io
             share(&block[..end], workers)?;
             block.drain(..end);
         }
+    }
+}
+
+/// Works on what the reader has in memory already, as long as that is a block or more.
+fn whole_blocks<R: BufRead, T: Worker>(
+    reader: &mut R,
+    size: usize,
+    workers: &mut [T],
+) -> io::Result<()> {
+    loop {
+        let ready = reader.fill_buf()?;
+        if ready.len() < size {
+            return Ok(());
+        }
+        let Some(end) = T::last_end(&ready[..size]) else { return Ok(()) };
+        share(&ready[..end], workers)?;
+        reader.consume(end);
     }
 }
 

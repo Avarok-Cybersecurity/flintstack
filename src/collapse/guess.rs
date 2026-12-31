@@ -49,8 +49,8 @@ const FORMATS: [(&str, Format); 7] = [
     ("sample", Format::Sample),
     ("vtune", Format::Vtune),
     ("vsprof", Format::Vsprof),
-    ("xctrace", Format::Xctrace),
     ("ghcprof", Format::Ghcprof),
+    ("xctrace", Format::Xctrace),
 ];
 
 /// Runs `$do` with the folder of a format; the trait cannot be used as an object.
@@ -103,8 +103,10 @@ impl Folder {
     }
 }
 
-/// The first look at the input; each further look is twice as long, so detection stays linear.
-const FIRST_LOOK: usize = 1 << 12;
+/// The first look is at the ten lines the original starts with. Each further look is twice as long,
+/// so detection stays linear.
+const FIRST_LINES: usize = 10;
+const SECOND_LOOK: usize = 1 << 12;
 
 impl Collapse for Folder {
     fn collapse<R, W>(&mut self, mut reader: R, writer: W) -> io::Result<()>
@@ -113,24 +115,35 @@ impl Collapse for Folder {
         W: Write,
     {
         let mut start = Vec::new();
-        let mut look = FIRST_LOOK;
+        let mut at_end = false;
+        for _ in 0..FIRST_LINES {
+            at_end = reader.read_until(b'\n', &mut start)? == 0;
+        }
         loop {
-            let read = (&mut reader).take(look as u64).read_to_end(&mut start)?;
-            let at_end = read < look;
             let whole_lines = memchr::memrchr(b'\n', &start).map_or(0, |at| at + 1);
             let known = if at_end { start.len() } else { whole_lines };
-            let text = std::str::from_utf8(&start[..known]).map_err(|_| not_utf8())?;
+            let (text, broken) = match std::str::from_utf8(&start[..known]) {
+                Ok(text) => (text, false),
+                Err(e) => {
+                    let valid = std::str::from_utf8(&start[..e.valid_up_to()]).unwrap_or_default();
+                    (&valid[..valid.rfind('\n').map_or(0, |at| at + 1)], true)
+                }
+            };
             if let Some((name, format)) = self.find(text) {
                 info!("Using {name} collapser");
                 let input = io::Cursor::new(start).chain(reader);
                 return with_folder!(format, self.opt.nthreads, |folder| folder
                     .collapse(input, writer));
             }
+            if broken {
+                return Err(not_utf8());
+            }
             if at_end {
                 error!("No applicable collapse implementation found for input");
                 return Ok(());
             }
-            look = start.len();
+            let look = start.len().max(SECOND_LOOK);
+            at_end = (&mut reader).take(look as u64).read_to_end(&mut start)? < look;
         }
     }
 

@@ -33,29 +33,31 @@ where
     let mut lines = Vec::new();
     let (mut ignored, mut fractional) = (0_usize, false);
     let mut previous = "";
+    let base = if in_default_order(opt) { &opt.base[..] } else { &[] };
     for raw in input {
-        let text = raw.trim();
+        let mut text = raw.trim();
         if text.is_empty() || text.starts_with("# ") {
             continue;
         }
-        let parsed = parse(text);
+        if !base.is_empty() {
+            let Some(start) = base_start(base, text) else { continue };
+            text = &text[start..];
+        }
+        let was_fractional = fractional;
+        let parsed = parse(text, &mut fractional);
         if keeps_order {
-            let stack = parsed.map_or_else(|| before_last_space(text), |(line, _)| line.stack);
-            if stack < previous {
+            if text < previous {
                 return Err(invalid("unsorted input lines detected"));
             }
-            previous = stack;
+            previous = parsed.as_ref().map_or(previous, |line| line.stack);
+        }
+        if fractional && !was_fractional {
+            warn!("{FRACTIONS}");
         }
         match parsed {
-            Some((line, cut)) => {
-                fractional |= cut;
-                lines.push(line);
-            }
+            Some(line) => lines.push(line),
             None => ignored += 1,
         }
-    }
-    if fractional {
-        warn!("{FRACTIONS}");
     }
     if ignored > 0 {
         warn!("Ignored {ignored} lines with invalid format");
@@ -79,23 +81,16 @@ pub(super) fn sort(lines: &mut [Line<'_>]) {
     }
 }
 
-/// Keeps the stacks that hold a base function and cuts them to start there.
-pub(super) fn cut_to_base(base: &[String], lines: &mut Vec<Line<'_>>) {
-    lines.retain_mut(|line| match base_start(base, line.stack) {
-        Some(start) => {
-            line.stack = &line.stack[start..];
-            line.text = &line.text[start..];
-            true
-        }
-        None => false,
-    });
+fn in_default_order(opt: &Options<'_>) -> bool {
+    !(opt.no_sort || opt.reverse_stack_order || opt.flame_chart)
 }
 
-/// Where the deepest base function begins; the first and the last frame do not count.
-fn base_start(base: &[String], stack: &str) -> Option<usize> {
-    let mut end = stack.rfind(';')?;
-    while let Some(semicolon) = stack[..end].rfind(';') {
-        if base.iter().any(|name| *name == stack[semicolon + 1..end]) {
+/// Where the deepest base function begins. The first frame does not count, and the last one only in
+/// a line without a count.
+fn base_start(base: &[String], line: &str) -> Option<usize> {
+    let mut end = line.len();
+    while let Some(semicolon) = line[..end].rfind(';') {
+        if base.iter().any(|name| *name == line[semicolon + 1..end]) {
             return Some(semicolon + 1);
         }
         end = semicolon;
@@ -103,9 +98,9 @@ fn base_start(base: &[String], stack: &str) -> Option<usize> {
     None
 }
 
-/// The lines with the frames of each stack in reverse, as text to be parsed again.
-pub(super) fn reversed(lines: &[Line<'_>]) -> String {
-    let mut text = String::with_capacity(lines.iter().map(|l| l.text.len() + 1).sum());
+/// The text of the lines with the frames of each stack in reverse, one after the other.
+pub(super) fn reversed_text(lines: &[Line<'_>]) -> String {
+    let mut text = String::with_capacity(lines.iter().map(|l| l.text.len()).sum());
     for line in lines {
         for (i, frame) in line.stack.rsplit(';').enumerate() {
             if i > 0 {
@@ -114,30 +109,36 @@ pub(super) fn reversed(lines: &[Line<'_>]) -> String {
             text.push_str(frame);
         }
         text.push_str(&line.text[line.stack.len()..]);
-        text.push('\n');
     }
     text
 }
 
-fn before_last_space(text: &str) -> &str {
-    text.rsplit_once(' ').map_or(text, |(stack, _)| stack.trim_end())
+/// The same lines over their reversed text, whose parts have the same lengths. The space that a
+/// frame had at its outer end is trimmed again, as it is for every stack.
+pub(super) fn over_text<'a>(text: &'a str, lines: &[Line<'_>]) -> Vec<Line<'a>> {
+    let mut rest = text;
+    let moved = lines.iter().map(|line| {
+        let (text, after) = rest.split_at(line.text.len());
+        rest = after;
+        let stack = text[..line.stack.len()].trim();
+        Line { text: text.trim_start(), stack, count: line.count, delta: line.delta }
+    });
+    moved.collect()
 }
 
-/// Splits `stack [before] after`. The flag says whether a fraction was cut off.
-fn parse(text: &str) -> Option<(Line<'_>, bool)> {
-    let (rest, (count, cut)) = last_count(text)?;
+/// Splits `stack [before] after`. Sets `cut` if a fraction was cut off.
+fn parse<'a>(text: &'a str, cut: &mut bool) -> Option<Line<'a>> {
+    let (rest, count) = last_count(text, cut)?;
     let line = |stack, delta| Line { text, stack, count, delta };
-    Some(match last_count(rest) {
-        Some((stack, (before, cut_before))) => {
-            (line(stack, Some(count.wrapping_sub(before) as i64)), cut | cut_before)
-        }
-        None => (line(rest, None), cut),
+    Some(match last_count(rest, cut) {
+        Some((stack, before)) => line(stack, Some(count.wrapping_sub(before) as i64)),
+        None => line(rest, None),
     })
 }
 
-fn last_count(text: &str) -> Option<(&str, (u64, bool))> {
+fn last_count<'a>(text: &'a str, cut: &mut bool) -> Option<(&'a str, u64)> {
     let space = memchr::memrchr(b' ', text.as_bytes())?;
-    let count = parse_count(&text[space + 1..])?;
+    let count = parse_count(&text[space + 1..], cut)?;
     Some((text[..space].trim_end(), count))
 }
 
@@ -146,7 +147,7 @@ mod tests {
     use super::*;
 
     fn parsed(text: &str) -> Option<(&str, u64, Option<i64>)> {
-        parse(text).map(|(l, _)| (l.stack, l.count, l.delta))
+        parse(text, &mut false).map(|l| (l.stack, l.count, l.delta))
     }
 
     #[test]
@@ -166,7 +167,8 @@ mod tests {
         assert_eq!(cut("x;main;p;q"), Some("main;p;q"));
         assert_eq!(cut("x;main;main;q"), Some("main;q"));
         assert_eq!(cut("main;p"), None);
-        assert_eq!(cut("x;main"), None);
+        assert_eq!(cut("x;main 4"), None);
+        assert_eq!(cut("x;main"), Some("main"));
         assert_eq!(cut("main"), None);
     }
 }

@@ -80,7 +80,7 @@ impl<'o> FrameWriter<'o> {
 
     fn shape<W: Write>(&self, xml: &mut Xml<W>, frame: &Frame<'_>, name: &str, color: Color) {
         let x = percent(frame.start, self.total);
-        let width = percent(frame.width, self.total);
+        let width = percent(frame.start.wrapping_add(frame.width), self.total) - x;
         xml.line()
             .raw("<rect x=\"")
             .fixed::<4>(x)
@@ -120,8 +120,11 @@ impl<'o> FrameWriter<'o> {
         out.push(b'%');
         if let Some(delta) = frame.delta {
             let delta = if self.opt.negate_differentials { delta.wrapping_neg() } else { delta };
-            out.extend_from_slice(if delta > 0 { b"; +" } else { b"; " });
-            fixed::<2>(out, 100.0 * delta as f64 / whole);
+            let change = 100.0 * delta as f64 / whole;
+            // Without a change there is nothing to divide, even if the total is scaled to 0.
+            let change = if delta == 0 { 0.0 } else { change };
+            out.extend_from_slice(if change > 0.0 { b"; +" } else { b"; " });
+            fixed::<2>(out, change);
             out.push(b'%');
         }
         out.push(b')');

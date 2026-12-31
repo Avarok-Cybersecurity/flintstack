@@ -19,7 +19,7 @@ pub(super) struct Frame<'a> {
 pub(super) struct Frames<'a> {
     pub(super) list: Vec<Frame<'a>>,
     pub(super) total: u64,
-    /// Rows down to the deepest frame in `list`.
+    /// Rows down to the deepest frame in `list`, and at least the root's.
     pub(super) rows: usize,
     pub(super) max_delta: u64,
 }
@@ -38,7 +38,7 @@ pub(super) fn merge<'a>(lines: &[Line<'a>], min_width: f64) -> Frames<'a> {
     let total = lines.iter().fold(0_u64, |sum, line| sum.wrapping_add(line.count));
     let max_delta = lines.iter().filter_map(|l| l.delta).map(i64::unsigned_abs).max();
     let mut frames =
-        Frames { list: Vec::new(), total, rows: 0, max_delta: max_delta.unwrap_or(0).max(1) };
+        Frames { list: Vec::new(), total, rows: 1, max_delta: max_delta.unwrap_or(0).max(1) };
 
     let root_delta = lines.first().and_then(|line| line.delta).map(|_| 0);
     let mut open: Vec<Open> = Vec::new();
@@ -92,7 +92,8 @@ impl<'a> Frames<'a> {
         delta: Option<i64>,
         min_width: f64,
     ) {
-        if percent(width, self.total) < min_width {
+        // Computed like this it drops the same frames as the original at the limit.
+        if (width as f64) < min_width / (100.0 / self.total as f64) {
             return;
         }
         self.rows = self.rows.max(depth + 1);
@@ -100,9 +101,9 @@ impl<'a> Frames<'a> {
     }
 }
 
-/// `part` of `total` in percent.
+/// `part` of `total` in percent, rounded like the original does.
 pub(super) fn percent(part: u64, total: u64) -> f64 {
-    100.0 * part as f64 / total as f64
+    part as f64 * (100.0 / total as f64)
 }
 
 #[cfg(test)]

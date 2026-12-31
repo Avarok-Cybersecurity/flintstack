@@ -6,7 +6,7 @@ use super::parallel::{self, Worker};
 use super::stacks::{self, Stacks};
 use super::{default_threads, names, Collapse};
 use crate::util::hash::Seed;
-use crate::util::{invalid, not_utf8, trim};
+use crate::util::{invalid, trim};
 
 /// How to fold DTrace output.
 #[derive(Clone, Debug)]
@@ -49,7 +49,7 @@ impl Collapse for Folder {
                 warn!("File ended while skipping headers");
                 return Ok(());
             }
-            if std::str::from_utf8(&line).map_err(|_| not_utf8())?.trim().is_empty() {
+            if std::str::from_utf8(&line).is_ok_and(|line| line.trim().is_empty()) {
                 break;
             }
         }
@@ -72,11 +72,14 @@ impl Collapse for Folder {
     fn is_applicable(&mut self, input: &str) -> Option<bool> {
         let mut lines = input.lines().map(str::trim).skip_while(|line| !line.is_empty());
         lines.next()?;
+        let mut in_stack = false;
         for line in lines.filter(|line| !line.is_empty()) {
             if count(line.as_bytes()).is_some() {
-                return Some(true);
+                return Some(in_stack);
             }
-            if !line.contains('`') && !line.starts_with("0x") {
+            in_stack = true;
+            let address = |digits| u64::from_str_radix(digits, 16).is_ok();
+            if !line.contains('`') && !line.strip_prefix("0x").is_some_and(address) {
                 return Some(false);
             }
         }
@@ -98,9 +101,9 @@ fn without_arguments(frame: &str) -> &str {
     &frame[..bracket.unwrap_or(frame.len())]
 }
 
-/// A line that is only a number.
+/// A line that is only a number, which may have a plus sign.
 fn count(line: &[u8]) -> Option<u64> {
-    if !line.first()?.is_ascii_digit() || !line.iter().all(u8::is_ascii_digit) {
+    if !line.first()?.is_ascii_digit() && line[0] != b'+' {
         return None;
     }
     std::str::from_utf8(line).ok()?.parse().ok()
@@ -120,7 +123,7 @@ impl Worker for Reader {
     }
 
     fn work(&mut self, block: &[u8]) -> io::Result<()> {
-        let text = std::str::from_utf8(block).map_err(|_| not_utf8())?;
+        let text = String::from_utf8_lossy(block);
         for line in text.split('\n').map(str::trim).filter(|line| !line.is_empty()) {
             if let Some(count) = count(line.as_bytes()) {
                 self.stacks.add(&self.units, count);
@@ -135,16 +138,35 @@ impl Worker for Reader {
 
 impl Reader {
     fn add_frame(&mut self, line: &str) {
-        let keep = self.keep_offsets && !self.units.is_empty();
-        let end = line.rfind('+').filter(|_| !keep).unwrap_or(line.len());
-        let frame = without_arguments(&line[..end]);
-        let (unit, _) = self.stacks.unit(0, [frame.as_bytes(), b""], |out| {
-            names::push_inlined(out, frame, |part| match part.split_once('`') {
-                Some((module, function)) => {
-                    format!("{module}`{}", names::demangle(function).replace(';', ":"))
-                }
-                None => part.to_string(),
+        // With offsets, the leaf still loses its own, and all that follows it.
+        let cut = self.keep_offsets && self.units.is_empty();
+        let end = if self.keep_offsets { None } else { line.rfind('+') };
+        let line = &line[..end.unwrap_or(line.len())];
+        let (unit, _) = self.stacks.unit(cut.into(), [line.as_bytes(), b""], |out| {
+            let name = without_arguments(line);
+            let (name, offset) = name.split_at(match self.keep_offsets {
+                true => name.rfind('+').unwrap_or(name.len()),
+                false => name.len(),
             });
+            let frame = match name.split_once('`') {
+                Some((module, function)) => {
+                    let symbol = function.trim_end();
+                    let readable = names::demangle(symbol);
+                    format!("{module}`{}", if readable == symbol { function } else { &readable })
+                }
+                None if line.is_empty() => "-".to_string(),
+                None => name.to_string(),
+            };
+            let start = out.len();
+            // The original reads leading `L`s as the mark of a Java class, but only on this path.
+            let marked = self.keep_offsets || frame.contains("->");
+            names::push_inlined(out, &(frame + offset).replace(';', ":"), |part| {
+                if marked { part.trim_start_matches('L') } else { part }.to_string()
+            });
+            if cut {
+                let name = start + out[start..].rfind(';').map_or(0, |at| at + 1);
+                out.truncate(out[name..].rfind('+').map_or(out.len(), |at| name + at));
+            }
         });
         self.units.push(unit);
     }

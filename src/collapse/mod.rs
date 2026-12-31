@@ -34,6 +34,7 @@ pub mod vtune;
 /// The `time-profile` table of Xcode Instruments, exported by `xctrace`.
 pub mod xctrace;
 
+mod lines;
 mod names;
 mod parallel;
 mod stacks;

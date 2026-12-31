@@ -7,8 +7,8 @@
 use std::cmp::Ordering;
 use std::io::{self, Write};
 
+use super::lines::{self, Lines, Stack};
 use crate::util::hash::Seed;
-use crate::util::number::{integer, FLUSH};
 use crate::util::table::SliceTable;
 
 /// The part of a profile that one thread has read.
@@ -78,47 +78,19 @@ struct Ranked {
     stacks: Vec<Stack>,
 }
 
-struct Stack {
-    start: usize,
-    end: usize,
-    count: u64,
-}
-
-/// Merges the parts and writes the folded lines, sorted by bytes.
-pub(super) fn write<W: Write>(parts: &[Stacks], mut writer: W) -> io::Result<()> {
+/// Merges the parts and writes the folded lines, sorted by bytes. Uses a thread per part.
+pub(super) fn write<W: Write>(parts: &[Stacks], writer: W) -> io::Result<()> {
     let (frames, unit_frames) = all_frames(parts);
     let (inner, last, names) = ranks(&frames);
     let mut ranked = Ranked { items: Vec::new(), stacks: Vec::new() };
+    let mut ends = Vec::new();
     for (part, unit_frames) in parts.iter().zip(&unit_frames) {
         ranked.add(part, unit_frames, &inner, &last);
+        ends.push(ranked.stacks.len());
     }
     let Ranked { items, mut stacks } = ranked;
-    let of = |stack: &Stack| &items[stack.start..stack.end];
-    stacks.sort_unstable_by(|a, b| of(a).cmp(of(b)));
-
-    let mut out = Vec::with_capacity(FLUSH * 2);
-    let mut same = stacks.iter().peekable();
-    while let Some(stack) = same.next() {
-        let mut count = stack.count;
-        while let Some(twin) = same.next_if(|next| of(next) == of(stack)) {
-            count = count.wrapping_add(twin.count);
-        }
-        for (i, &rank) in of(stack).iter().enumerate() {
-            if i > 0 {
-                out.push(b';');
-            }
-            out.extend_from_slice(frames.get(names[rank as usize]));
-        }
-        out.push(b' ');
-        integer(&mut out, count);
-        out.push(b'\n');
-        if out.len() >= FLUSH {
-            writer.write_all(&out)?;
-            out.clear();
-        }
-    }
-    writer.write_all(&out)?;
-    writer.flush()
+    lines::sort(&items, &mut stacks, &ends);
+    Lines { frames: &frames, names: &names, items: &items }.write(&stacks, parts.len(), writer)
 }
 
 /// The frames of each unit of one part.
