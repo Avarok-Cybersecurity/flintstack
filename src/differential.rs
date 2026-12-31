@@ -22,6 +22,7 @@ use log::warn;
 
 use crate::util::count::{self, parse_count, Counts};
 use crate::util::hash::Seed;
+use crate::util::{lines, lossy};
 
 /// How to compare two profiles.
 #[derive(Clone, Copy, Debug, Default)]
@@ -112,8 +113,8 @@ struct Side<'a> {
 
 impl Side<'_> {
     fn lines(&mut self, block: &[u8]) {
-        let text = String::from_utf8_lossy(block);
-        text.split_inclusive('\n').for_each(|line| self.line(line));
+        let text = lossy(block);
+        lines(&text).for_each(|line| self.line(line));
     }
 
     fn line(&mut self, text: &str) {

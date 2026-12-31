@@ -6,7 +6,7 @@ use super::parallel::{self, Worker};
 use super::stacks::{self, Stacks};
 use super::{default_threads, names, Collapse};
 use crate::util::hash::Seed;
-use crate::util::{invalid, trim};
+use crate::util::{invalid, lines, lossy, trim, trim_line};
 
 /// How to fold DTrace output.
 #[derive(Clone, Debug)]
@@ -123,8 +123,8 @@ impl Worker for Reader {
     }
 
     fn work(&mut self, block: &[u8]) -> io::Result<()> {
-        let text = String::from_utf8_lossy(block);
-        for line in text.split('\n').map(str::trim).filter(|line| !line.is_empty()) {
+        let text = lossy(block);
+        for line in lines(&text).map(trim_line).filter(|line| !line.is_empty()) {
             if let Some(count) = count(line.as_bytes()) {
                 self.stacks.add(&self.units, count);
                 self.units.clear();

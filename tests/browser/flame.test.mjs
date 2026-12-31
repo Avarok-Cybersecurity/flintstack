@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { chromium, firefox, webkit } from 'playwright';
-import { answer, click, draw, frame, frames, hover, open, text } from './graph.mjs';
+import { address, answer, click, draw, frame, frames, hover, open, text } from './graph.mjs';
 
 /** Browsers round the edges of a box differently. */
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) <= 1, `${actual} is not ${expected}`);
@@ -48,14 +48,14 @@ for (const name of names) {
     near(now.token.width, 245);
     assert.equal(now.main.faded && now.main.shown, true);
     assert.equal(now.render.shown, false);
-    assert.equal(new URL(page.url()).searchParams.get('x'), '0');
+    assert.equal((await address(page)).searchParams.get('x'), '0');
     await click(page, frame(page, 'main'));
     now = await frames(page);
     assert.equal(now.render.shown, true);
     near(now.render.width, first.render.width);
     await click(page, page.locator('#unzoom'));
     assert.deepEqual(await frames(page), first);
-    assert.equal(new URL(page.url()).search, '');
+    assert.equal((await address(page)).search, '');
     assert.equal(await page.locator('#unzoom').isVisible(), false);
     assert.deepEqual(page.errors, []);
   });
@@ -66,8 +66,9 @@ for (const name of names) {
     const asked = answer(page, 'tok');
     await click(page, page.locator('#search'));
     await asked;
-    const address = page.url();
-    const again = await open(browser, address);
+    const link = await address(page);
+    assert.equal(link.searchParams.get('s'), 'tok');
+    const again = await open(browser, link.href);
     assert.deepEqual(await frames(again), await frames(page));
     assert.equal(await text(again, 'matched'), 'Matched: 25.0%');
   });

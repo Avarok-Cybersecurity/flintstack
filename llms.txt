@@ -1,0 +1,55 @@
+# flintstack
+
+> flintstack turns the output of sampling profilers (perf, DTrace, macOS sample, xctrace, VTune,
+> Visual Studio, GHC) into interactive flame graph SVGs. It is a Rust library and one program, and a
+> drop-in replacement for the inferno crate 0.12: the same API, options and output. inferno's 220
+> tests pass unmodified. It is an independent, clean-room implementation with no unsafe code.
+
+Crate: flintstack; crates.io https://crates.io/crates/flintstack
+Version: 0.1.0
+License: MIT OR Apache-2.0
+Repository: https://github.com/Avarok-Cybersecurity/flintstack
+Website: https://flintstack.avarok.net
+Published by: Avarok Cybersecurity (https://github.com/Avarok-Cybersecurity)
+Rust: 1.71 or newer; Linux, macOS, Windows
+
+## Migrating from inferno
+
+Rename the dependency; no source change.
+
+    [dependencies]
+    inferno = { package = "flintstack", version = "0.1" }   # was inferno = "0.12"
+
+The features multithreaded, nameattr and cli are the same. The program flintstack has a command for
+each of inferno's eleven programs and answers to their names through a link. From 0.10 and 0.11:
+code that names quick_xml::Error has to use std::io::Error.
+
+## Command line
+
+    perf script | flintstack collapse-perf | flintstack flamegraph > graph.svg
+
+## Speed (AMD EPYC 7763, 4 logical cores, GitHub runner, median of 5 processes)
+
+- 81.1 MB of perf output to SVG, 4 threads: 3.14x faster (132 ms vs 416 ms).
+- Folding perf output, 1 thread: 3.27x faster (140 ms vs 457 ms).
+- Folding DTrace output, 1 thread: 3.13x faster (110 ms vs 344 ms).
+- Folded stacks to SVG: 4.12x faster (49.0 ms vs 202 ms).
+- Smallest gains: comparing two profiles: 1.59x faster (39.6 ms vs 62.9 ms).
+- Smallest gains: merging recursion, 4 threads: 1.41x faster (44.2 ms vs 62.5 ms).
+- Raw data: bench/results/2026-12-31-amd-epyc-7763-64-core-processor.jsonl
+
+## How equal output is proven
+
+- Random and mutated input goes through flintstack and inferno 0.12.8 in CI; every byte is compared.
+- inferno's 220 tests run unmodified in CI.
+- pprof, flamegraph (cargo flamegraph) and dua-cli build with the one line changed, and
+  their tests end as with inferno, in CI.
+- The graphs are operated in Chromium, Firefox and WebKit in CI.
+
+## Docs
+
+- README: https://github.com/Avarok-Cybersecurity/flintstack#readme
+- Compatibility: https://github.com/Avarok-Cybersecurity/flintstack/blob/main/docs/COMPAT.md
+- Design: https://github.com/Avarok-Cybersecurity/flintstack/blob/main/docs/DESIGN.md
+- Proof: https://github.com/Avarok-Cybersecurity/flintstack/blob/main/docs/design/04-proof.md
+- API: https://docs.rs/flintstack

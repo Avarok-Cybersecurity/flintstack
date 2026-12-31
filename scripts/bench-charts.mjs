@@ -73,6 +73,9 @@ ${sections.join('\n\n')}
 let readme = readFileSync(join(root, 'README.md'), 'utf8');
 readme = replace(readme, 'headline', headline);
 readme = replace(readme, 'bench', section);
+const badge = /\d+\.\d+(?=%C3%97%20faster%20than%20inferno)/g;
+if ((readme.match(badge) ?? []).length !== 1) throw new Error('README.md has no speed badge');
+readme = readme.replace(badge, (b.ms / a.ms).toFixed(2));
 outputs.set('README.md', readme);
 
 let stale = 0;

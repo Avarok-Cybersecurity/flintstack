@@ -2,3 +2,6 @@ target/
 site-dist/
 node_modules/
 *.profraw
+fuzz/corpus/
+fuzz/artifacts/
+fuzz/coverage/

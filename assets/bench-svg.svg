@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 386" width="900" height="386" role="img" aria-label="Drawing flame graphs">
+<rect width="900" height="386" fill="#fcfcfb"/>
+<g font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<text x="20" y="30" font-size="18" font-weight="600" fill="#17151f">Drawing flame graphs</text>
+<text x="20" y="52" font-size="13" fill="#55516a">MB of input per second, default options on 4 logical cores, higher is better</text>
+<line x1="200.0" y1="70" x2="200.0" y2="342" stroke="#e4e2ea"/>
+<text x="200.0" y="356" font-size="11" text-anchor="middle" fill="#55516a">0</text>
+<line x1="301.7" y1="70" x2="301.7" y2="342" stroke="#e4e2ea"/>
+<text x="301.7" y="356" font-size="11" text-anchor="middle" fill="#55516a">200</text>
+<line x1="403.3" y1="70" x2="403.3" y2="342" stroke="#e4e2ea"/>
+<text x="403.3" y="356" font-size="11" text-anchor="middle" fill="#55516a">400</text>
+<line x1="505.0" y1="70" x2="505.0" y2="342" stroke="#e4e2ea"/>
+<text x="505.0" y="356" font-size="11" text-anchor="middle" fill="#55516a">600</text>
+<line x1="606.7" y1="70" x2="606.7" y2="342" stroke="#e4e2ea"/>
+<text x="606.7" y="356" font-size="11" text-anchor="middle" fill="#55516a">800</text>
+<line x1="708.3" y1="70" x2="708.3" y2="342" stroke="#e4e2ea"/>
+<text x="708.3" y="356" font-size="11" text-anchor="middle" fill="#55516a">1,000</text>
+<line x1="810.0" y1="70" x2="810.0" y2="342" stroke="#e4e2ea"/>
+<text x="810.0" y="356" font-size="11" text-anchor="middle" fill="#55516a">1,200</text>
+<text x="190" y="96" font-size="13" text-anchor="end" fill="#17151f">perf to SVG</text>
+<rect x="200" y="76" width="311.3" height="15" rx="2" fill="#b42318"/>
+<text x="517.3" y="88" font-size="11" fill="#55516a">612 MB/s</text>
+<rect x="200" y="94" width="99.2" height="15" rx="2" fill="#a9a5b8"/>
+<text x="305.2" y="106" font-size="11" fill="#55516a">195 MB/s</text>
+<text x="190" y="148" font-size="13" text-anchor="end" fill="#17151f">folded to SVG</text>
+<rect x="200" y="128" width="367.1" height="15" rx="2" fill="#b42318"/>
+<text x="573.1" y="140" font-size="11" fill="#55516a">722 MB/s</text>
+<rect x="200" y="146" width="89.2" height="15" rx="2" fill="#a9a5b8"/>
+<text x="295.2" y="158" font-size="11" fill="#55516a">175 MB/s</text>
+<text x="190" y="200" font-size="13" text-anchor="end" fill="#17151f">distinct stacks to SVG</text>
+<rect x="200" y="180" width="418.6" height="15" rx="2" fill="#b42318"/>
+<text x="624.6" y="192" font-size="11" fill="#55516a">823 MB/s</text>
+<rect x="200" y="198" width="90.7" height="15" rx="2" fill="#a9a5b8"/>
+<text x="296.7" y="210" font-size="11" fill="#55516a">178 MB/s</text>
+<text x="190" y="252" font-size="13" text-anchor="end" fill="#17151f">small folded to SVG</text>
+<rect x="200" y="232" width="74.7" height="15" rx="2" fill="#b42318"/>
+<text x="280.7" y="244" font-size="11" fill="#55516a">147 MB/s</text>
+<rect x="200" y="250" width="19.1" height="15" rx="2" fill="#a9a5b8"/>
+<text x="225.1" y="262" font-size="11" fill="#55516a">38 MB/s</text>
+<text x="190" y="304" font-size="13" text-anchor="end" fill="#17151f">compare two profiles</text>
+<rect x="200" y="284" width="571.0" height="15" rx="2" fill="#b42318"/>
+<text x="777.0" y="296" font-size="11" fill="#55516a">1,123 MB/s</text>
+<rect x="200" y="302" width="359.7" height="15" rx="2" fill="#a9a5b8"/>
+<text x="565.7" y="314" font-size="11" fill="#55516a">708 MB/s</text>
+<rect x="20" y="370" width="10" height="10" rx="2" fill="#b42318"/>
+<text x="34" y="379" font-size="11" fill="#17151f">flintstack 0.1.0</text>
+<rect x="170" y="370" width="10" height="10" rx="2" fill="#a9a5b8"/>
+<text x="184" y="379" font-size="11" fill="#17151f">inferno 0.12.8</text>
+</g></svg>

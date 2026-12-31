@@ -5,6 +5,7 @@ pub(crate) mod hash;
 pub(crate) mod number;
 pub(crate) mod table;
 
+use std::borrow::Cow;
 use std::io;
 
 /// The error every malformed input ends in: kind `InvalidData` with a message.
@@ -15,6 +16,38 @@ pub(crate) fn invalid<M: Into<String>>(message: M) -> io::Error {
 /// The error the standard library gives for text that is not UTF-8.
 pub(crate) fn not_utf8() -> io::Error {
     invalid("stream did not contain valid UTF-8")
+}
+
+/// `bytes` as text, with what is not UTF-8 replaced. Checking a whole block is much faster than
+/// the repair, and nearly always enough.
+pub(crate) fn lossy(bytes: &[u8]) -> Cow<'_, str> {
+    std::str::from_utf8(bytes).map_or_else(|_| String::from_utf8_lossy(bytes), Cow::Borrowed)
+}
+
+/// `line.trim()`, without decoding a line that is plain text between spaces.
+pub(crate) fn trim_line(line: &str) -> &str {
+    let line = line.strip_suffix('\n').unwrap_or(line);
+    let spaces = line.bytes().take_while(|b| *b == b' ').count();
+    let line = &line[spaces..];
+    let plain = |byte: Option<&u8>| byte.is_some_and(|b| b.is_ascii_graphic());
+    if plain(line.as_bytes().first()) && plain(line.as_bytes().last()) {
+        return line;
+    }
+    line.trim()
+}
+
+/// The lines of `text` with their line feeds.
+pub(crate) fn lines(text: &str) -> impl Iterator<Item = &str> {
+    let mut rest = text;
+    std::iter::from_fn(move || {
+        if rest.is_empty() {
+            return None;
+        }
+        let end = memchr::memchr(b'\n', rest.as_bytes()).map_or(rest.len(), |at| at + 1);
+        let (line, others) = rest.split_at(end);
+        rest = others;
+        Some(line)
+    })
 }
 
 /// `bytes` without the white space at its start.
@@ -57,6 +90,22 @@ pub(crate) fn word(bytes: &[u8]) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lines_and_trimming_agree_with_the_standard_library() {
+        for text in ["", "\n", "a", "a\nb\n", "\n\n a \n\u{a0}b\u{a0}", "  c\r\n\u{b}d\u{1f}\n é "]
+        {
+            let expected: Vec<_> = text.split_inclusive('\n').collect();
+            assert_eq!(lines(text).collect::<Vec<_>>(), expected);
+            expected.iter().for_each(|line| assert_eq!(trim_line(line), line.trim()));
+        }
+    }
+
+    #[test]
+    fn invalid_text_is_repaired() {
+        assert_eq!(lossy(b"a\xffb"), "a\u{fffd}b");
+        assert!(matches!(lossy(b"ab"), Cow::Borrowed("ab")));
+    }
 
     #[test]
     fn common_prefix_at_every_length() {

@@ -1,0 +1,229 @@
+<?xml version="1.0" standalone="no"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"><svg version="1.1" width="900" height="278" onload="init(evt)" viewBox="0 0 900 278" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:fg="http://github.com/jonhoo/inferno"><!--Flame graph stack visualization. See https://github.com/brendangregg/FlameGraph for latest version, and http://www.brendangregg.com/flamegraphs.html for examples.--><!--NOTES: --><defs><linearGradient id="background" y1="0" y2="1" x1="0" x2="0"><stop stop-color="#eeeeee" offset="5%"/><stop stop-color="#eeeeb0" offset="95%"/></linearGradient></defs><style type="text/css">
+text { font-family:monospace; font-size:12px }
+#title { text-anchor:middle; font-size:17px; }
+#matched { text-anchor:end; }
+#search { text-anchor:end; opacity:0.1; cursor:pointer; }
+#search:hover, #search.show { opacity:1; }
+#subtitle { text-anchor:middle; font-color:rgb(160,160,160); }
+#unzoom { cursor:pointer; }
+#frames > *:hover { stroke:black; stroke-width:0.5; cursor:pointer; }
+.hide { display:none; }
+.parent { opacity:0.5; }
+</style><script type="text/ecmascript"><![CDATA[
+const PAD = 10, FLUID = false, CHAR_WIDTH = 7.08, KEEP_END = true;
+const MATCH_COLOR = "rgb(230,0,230)", NAME_TYPE = "Function:";
+const byId = (id) => document.getElementById(id);
+let svg, frames, details, unzoomButton, searchButton, matched, items, zoomed = null, term = null;
+
+function init() {
+  svg = document.documentElement.localName === "svg" ? document.documentElement : byId("frames").ownerSVGElement;
+  frames = byId("frames");
+  details = byId("details").firstChild;
+  unzoomButton = byId("unzoom");
+  searchButton = byId("search");
+  matched = byId("matched");
+  const nodes = frames.children;
+  items = Array.from({ length: nodes.length }, (_, i) => {
+    const [title, rect, text] = nodes[i].children;
+    return {
+      node: nodes[i], rect, text, title: title.textContent,
+      start: +rect.getAttribute("fg:x"), width: +rect.getAttribute("fg:w"), y: +rect.getAttribute("y"),
+      left: parseFloat(rect.getAttribute("x")), share: parseFloat(rect.getAttribute("width")),
+      fill: rect.getAttribute("fill"), shown: true, hit: false,
+    };
+  });
+  const itemOf = (event) => {
+    let node = event.target;
+    while (node && node.parentNode !== frames) node = node.parentNode;
+    return node && items.find((item) => item.node === node);
+  };
+  svg.addEventListener("mouseover", (event) => {
+    const item = itemOf(event);
+    if (item) details.nodeValue = NAME_TYPE + " " + item.title;
+  });
+  svg.addEventListener("mouseout", (event) => { if (itemOf(event)) details.nodeValue = " "; });
+  svg.addEventListener("click", (event) => {
+    if (event.ctrlKey || event.button) return;
+    if (event.target === unzoomButton || event.target.parentNode === unzoomButton) return unzoom();
+    if (event.target === searchButton || event.target.parentNode === searchButton) return search_prompt();
+    const item = itemOf(event);
+    if (item && item.node.localName !== "a") zoom(item);
+  });
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "F3" || (event.ctrlKey && event.key.toLowerCase() === "f")) {
+      event.preventDefault();
+      search_prompt();
+    }
+  });
+  if (FLUID) {
+    svg.removeAttribute("width");
+    svg.removeAttribute("viewBox");
+    window.addEventListener("resize", resize);
+    resize();
+  }
+  const query = new URLSearchParams(location.search);
+  if (query.has("x") && query.has("y")) {
+    const at = (item, name) => item.rect.getAttribute(name);
+    const item = items.find((i) => at(i, "fg:x") === query.get("x") && at(i, "y") === query.get("y"));
+    if (item) zoom(item);
+    else console.error("flame graph: no frame at x=" + query.get("x") + ", y=" + query.get("y"));
+  }
+  if (query.get("s")) search(query.get("s"));
+}
+
+function resize() {
+  const width = window.innerWidth;
+  frames.setAttribute("width", Math.max(width - 2 * PAD, 1));
+  searchButton.setAttribute("x", width - PAD);
+  matched.setAttribute("x", width - PAD);
+  place();
+}
+
+// Puts every frame where the current zoom wants it, then fits the labels.
+function place() {
+  const pixels = frames.width.baseVal.value;
+  const inverted = items.length > 1 && items.some((item) => item.y > rootOf().y);
+  for (const item of items) {
+    let x = item.left, share = item.share, parent = false;
+    item.shown = true;
+    if (zoomed) {
+      const end = zoomed.start + zoomed.width;
+      const inside = item.start >= zoomed.start && item.start + item.width <= end;
+      const above = inverted ? item.y > zoomed.y : item.y < zoomed.y;
+      if (item === zoomed) [x, share] = [0, 100];
+      else if (above) {
+        item.shown = inside && (item.width > 0 || zoomed.width === 0) && !(item.start === end && zoomed.width > 0);
+        [x, share] = [100 * (item.start - zoomed.start) / zoomed.width, 100 * item.width / zoomed.width];
+      } else {
+        parent = item.y !== zoomed.y && item.start <= zoomed.start && item.start + item.width >= end;
+        item.shown = parent;
+        [x, share] = [0, 100];
+      }
+    }
+    item.node.classList.toggle("hide", !item.shown);
+    item.node.classList.toggle("parent", parent);
+    item.x = x;
+    item.room = pixels * share / 100 - 3;
+    if (!item.shown) continue;
+    item.rect.setAttribute("x", x.toFixed(4) + "%");
+    item.rect.setAttribute("width", share.toFixed(4) + "%");
+    item.text.setAttribute("x", (x + 300 / pixels).toFixed(4) + "%");
+  }
+  fit(items.filter((item) => item.shown));
+}
+
+const rootOf = () => items.reduce((a, b) => (b.width > a.width ? b : a));
+
+// All writes come before all measurements, so that the browser lays the page out once per round.
+function fit(list) {
+  const todo = [];
+  for (const item of list) {
+    const label = item.title.replace(/\([^(]*\)$/, "");
+    if (item.room < 2 * CHAR_WIDTH) item.text.textContent = "";
+    else {
+      item.text.textContent = label;
+      if (label.trim()) todo.push([item, label]);
+    }
+  }
+  const lengths = todo.map(([item]) => item.text.getComputedTextLength());
+  const cut = [];
+  todo.forEach(([item, label], i) => {
+    if (lengths[i] <= item.room) return;
+    item.text.textContent = KEEP_END ? ".." + label : label + "..";
+    cut.push([item, label]);
+  });
+  const texts = cut.map(([item, label]) => {
+    const dots = item.text.getSubStringLength(KEEP_END ? 0 : label.length, 2);
+    // The largest part of the label that fits next to the dots, by halving.
+    let low = 0, high = label.length;
+    while (low < high) {
+      const middle = (low + high + 1) >> 1;
+      const from = KEEP_END ? 2 + label.length - middle : 0;
+      if (dots + item.text.getSubStringLength(from, middle) <= item.room) low = middle;
+      else high = middle - 1;
+    }
+    if (low < 1) return "";
+    return KEEP_END ? ".." + label.slice(label.length - low) : label.slice(0, low) + "..";
+  });
+  cut.forEach(([item], i) => { item.text.textContent = texts[i]; });
+}
+
+function zoom(item) {
+  zoomed = item;
+  unzoomButton.classList.remove("hide");
+  place();
+  if (term !== null) mark();
+  remember({ x: item.rect.getAttribute("fg:x"), y: item.rect.getAttribute("y") });
+}
+
+function unzoom() {
+  zoomed = null;
+  unzoomButton.classList.add("hide");
+  place();
+  if (term !== null) mark();
+  remember({ x: null, y: null });
+}
+
+function search_prompt() {
+  if (term !== null) return reset_search();
+  const answer = prompt("Search the names, counts and percentages (a regular expression, for example ^parse_)", "");
+  if (answer !== null) search(answer);
+}
+
+function search(text) {
+  const expression = new RegExp(text);
+  if (!items.some((item) => item.shown && expression.test(item.title))) return;
+  term = expression;
+  mark();
+  searchButton.classList.add("show");
+  searchButton.firstChild.nodeValue = "Reset Search";
+  remember({ s: text });
+}
+
+// Colours the matches in view and adds up the share of the view that they cover.
+function mark() {
+  const hits = [];
+  for (const item of items) {
+    const hit = term !== null && item.shown && term.test(item.title);
+    if (hit) hits.push(item);
+    if (hit === item.hit) continue;
+    item.hit = hit;
+    item.rect.setAttribute("fill", hit ? MATCH_COLOR : item.fill);
+    if (hit) item.rect.setAttribute("fg:orig_fill", item.fill);
+    else item.rect.removeAttribute("fg:orig_fill");
+  }
+  const whole = zoomed || rootOf();
+  let covered = 0, end = whole.start;
+  hits.sort((a, b) => a.start - b.start || b.width - a.width);
+  for (const { start, width } of hits) {
+    const from = Math.max(start, end), to = Math.min(start + width, whole.start + whole.width);
+    if (to > from) [covered, end] = [covered + to - from, to];
+  }
+  const share = whole.width ? 100 * covered / whole.width : 0;
+  matched.classList.toggle("hide", term === null);
+  matched.firstChild.nodeValue = term === null ? " " : "Matched: " + (share === 100 ? "100" : share.toFixed(1)) + "%";
+}
+
+function reset_search() {
+  term = null;
+  mark();
+  searchButton.classList.remove("show");
+  searchButton.firstChild.nodeValue = "Search";
+  remember({ s: null });
+}
+
+// Keeps the state in the address, so that a copied link opens the same view.
+function remember(changes) {
+  const query = new URLSearchParams(location.search);
+  for (const [name, value] of Object.entries(changes)) {
+    if (value === null) query.delete(name);
+    else query.set(name, value);
+  }
+  const text = query.toString();
+  try {
+    history.replaceState(null, "", location.pathname + (text && "?" + text) + location.hash);
+  } catch (error) {
+    // A page without an address of its own, such as a sandboxed frame, has nowhere to keep it.
+  }
+}
+]]></script><rect x="0" y="0" width="100%" height="278" fill="url(#background)"/><text id="title" fill="rgb(0,0,0)" x="50.0000%" y="24.00">flintstack folding perf output and drawing it</text><text id="details" fill="rgb(0,0,0)" x="10" y="261.00"> </text><text id="unzoom" class="hide" fill="rgb(0,0,0)" x="10" y="24.00">Reset Zoom</text><text id="search" fill="rgb(0,0,0)" x="890" y="24.00">Search</text><text id="matched" fill="rgb(0,0,0)" x="890" y="261.00"> </text><svg id="frames" x="10" width="880" total_samples="773"><g><title>core::str::converts::from_utf8 (8 samples, 1.03%)</title><rect x="0.0000%" y="197" width="1.0349%" height="15" fill="rgb(235,133,33)" fg:x="0" fg:w="8"/><text x="0.3333%" y="207.50"></text></g><g><title>collapse::perf::worker::Reader::add_frame (9 samples, 1.16%)</title><rect x="1.1643%" y="181" width="1.1643%" height="15" fill="rgb(241,152,40)" fg:x="9" fg:w="9"/><text x="1.4976%" y="191.50"></text></g><g><title>collapse::perf::frame::parse (51 samples, 6.60%)</title><rect x="9.9612%" y="149" width="6.5977%" height="15" fill="rgb(243,152,42)" fg:x="77" fg:w="51"/><text x="10.2945%" y="159.50">collap..</text></g><g><title>libsystem`memmove (17 samples, 2.20%)</title><rect x="17.8525%" y="149" width="2.1992%" height="15" fill="rgb(231,144,29)" fg:x="138" fg:w="17"/><text x="18.1859%" y="159.50"></text></g><g><title>memcpy (11 samples, 1.42%)</title><rect x="20.0517%" y="149" width="1.4230%" height="15" fill="rgb(248,144,48)" fg:x="155" fg:w="11"/><text x="20.3851%" y="159.50"></text></g><g><title>libsystem`memcmp (9 samples, 1.16%)</title><rect x="25.2264%" y="133" width="1.1643%" height="15" fill="rgb(231,144,29)" fg:x="195" fg:w="9"/><text x="25.5597%" y="143.50"></text></g><g><title>collapse::perf::worker::Reader::add_frame (160 samples, 20.70%)</title><rect x="6.7270%" y="165" width="20.6986%" height="15" fill="rgb(241,152,40)" fg:x="52" fg:w="160"/><text x="7.0604%" y="175.50">collapse::perf::worker::..</text></g><g><title>util::table::SliceTable&lt;u8&gt;::insert (44 samples, 5.69%)</title><rect x="21.7335%" y="149" width="5.6921%" height="15" fill="rgb(236,114,34)" fg:x="168" fg:w="44"/><text x="22.0668%" y="159.50">util:..</text></g><g><title>memcmp (7 samples, 0.91%)</title><rect x="26.5201%" y="133" width="0.9056%" height="15" fill="rgb(238,144,36)" fg:x="205" fg:w="7"/><text x="26.8534%" y="143.50"></text></g><g><title>collapse::perf::event::parse (22 samples, 2.85%)</title><rect x="29.6248%" y="149" width="2.8461%" height="15" fill="rgb(243,152,42)" fg:x="229" fg:w="22"/><text x="29.9582%" y="159.50">c..</text></g><g><title>core::str::converts::from_utf8 (11 samples, 1.42%)</title><rect x="31.0479%" y="133" width="1.4230%" height="15" fill="rgb(235,133,33)" fg:x="240" fg:w="11"/><text x="31.3812%" y="143.50"></text></g><g><title>alloc::raw_vec::RawVecInner&lt;_&gt;::reserve::do_reserve_and_handle (5 samples, 0.65%)</title><rect x="34.1527%" y="133" width="0.6468%" height="15" fill="rgb(240,128,39)" fg:x="264" fg:w="5"/><text x="34.4860%" y="143.50"></text></g><g><title>alloc::raw_vec::RawVecInner::finish_grow (5 samples, 0.65%)</title><rect x="34.1527%" y="117" width="0.6468%" height="15" fill="rgb(234,128,31)" fg:x="264" fg:w="5"/><text x="34.4860%" y="127.50"></text></g><g><title>libsystem_malloc`_realloc (5 samples, 0.65%)</title><rect x="34.1527%" y="101" width="0.6468%" height="15" fill="rgb(238,153,36)" fg:x="264" fg:w="5"/><text x="34.4860%" y="111.50"></text></g><g><title>libsystem_malloc`_malloc_zone_realloc (5 samples, 0.65%)</title><rect x="34.1527%" y="85" width="0.6468%" height="15" fill="rgb(238,136,36)" fg:x="264" fg:w="5"/><text x="34.4860%" y="95.50"></text></g><g><title>libsystem_malloc`xzm_malloc_zone_malloc_type_realloc (4 samples, 0.52%)</title><rect x="34.2820%" y="69" width="0.5175%" height="15" fill="rgb(238,221,36)" fg:x="265" fg:w="4"/><text x="34.6154%" y="79.50"></text></g><g><title>collapse::stacks::Stacks::add (24 samples, 3.10%)</title><rect x="32.4709%" y="149" width="3.1048%" height="15" fill="rgb(253,152,53)" fg:x="251" fg:w="24"/><text x="32.8042%" y="159.50">c..</text></g><g><title>libsystem`memmove (4 samples, 0.52%)</title><rect x="35.0582%" y="133" width="0.5175%" height="15" fill="rgb(231,144,29)" fg:x="271" fg:w="4"/><text x="35.3915%" y="143.50"></text></g><g><title>libsystem`memcmp (5 samples, 0.65%)</title><rect x="36.4812%" y="133" width="0.6468%" height="15" fill="rgb(231,144,29)" fg:x="282" fg:w="5"/><text x="36.8146%" y="143.50"></text></g><g><title>core::iter::adapters::map::map_fold (76 samples, 9.83%)</title><rect x="27.4256%" y="165" width="9.8318%" height="15" fill="rgb(243,133,41)" fg:x="212" fg:w="76"/><text x="27.7589%" y="175.50">core::iter..</text></g><g><title>util::table::SliceTable&lt;u8&gt;::insert (8 samples, 1.03%)</title><rect x="36.2225%" y="149" width="1.0349%" height="15" fill="rgb(236,114,34)" fg:x="280" fg:w="8"/><text x="36.5558%" y="159.50"></text></g><g><title>collapse::perf::worker::Reader::work (280 samples, 36.22%)</title><rect x="2.5873%" y="181" width="36.2225%" height="15" fill="rgb(236,152,34)" fg:x="20" fg:w="280"/><text x="2.9207%" y="191.50">collapse::perf::worker::Reader::work</text></g><g><title>util::table::SliceTable&lt;u8&gt;::insert (12 samples, 1.55%)</title><rect x="37.2574%" y="165" width="1.5524%" height="15" fill="rgb(236,114,34)" fg:x="288" fg:w="12"/><text x="37.5908%" y="175.50"></text></g><g><title>core::slice::sort::shared::smallsort::small_sort_general (6 samples, 0.78%)</title><rect x="45.6662%" y="85" width="0.7762%" height="15" fill="rgb(227,133,24)" fg:x="353" fg:w="6"/><text x="45.9996%" y="95.50"></text></g><g><title>core::slice::sort::shared::smallsort::small_sort_general (7 samples, 0.91%)</title><rect x="47.3480%" y="69" width="0.9056%" height="15" fill="rgb(227,133,24)" fg:x="366" fg:w="7"/><text x="47.6813%" y="79.50"></text></g><g><title>core::slice::sort::shared::smallsort::small_sort_general (5 samples, 0.65%)</title><rect x="49.2885%" y="53" width="0.6468%" height="15" fill="rgb(227,133,24)" fg:x="381" fg:w="5"/><text x="49.6218%" y="63.50"></text></g><g><title>core::slice::sort::shared::smallsort::small_sort_general (4 samples, 0.52%)</title><rect x="50.3234%" y="37" width="0.5175%" height="15" fill="rgb(227,133,24)" fg:x="389" fg:w="4"/><text x="50.6567%" y="47.50"></text></g><g><title>collapse::lines::sort (79 samples, 10.22%)</title><rect x="40.7503%" y="165" width="10.2199%" height="15" fill="rgb(238,152,36)" fg:x="315" fg:w="79"/><text x="41.0837%" y="175.50">collapse::..</text></g><g><title>core::slice::sort::unstable::quicksort::quicksort (79 samples, 10.22%)</title><rect x="40.7503%" y="149" width="10.2199%" height="15" fill="rgb(238,133,36)" fg:x="315" fg:w="79"/><text x="41.0837%" y="159.50">core::slic..</text></g><g><title>core::slice::sort::unstable::quicksort::quicksort (70 samples, 9.06%)</title><rect x="41.9146%" y="133" width="9.0556%" height="15" fill="rgb(238,133,36)" fg:x="324" fg:w="70"/><text x="42.2480%" y="143.50">core::sli..</text></g><g><title>core::slice::sort::unstable::quicksort::quicksort (60 samples, 7.76%)</title><rect x="43.2083%" y="117" width="7.7620%" height="15" fill="rgb(238,133,36)" fg:x="334" fg:w="60"/><text x="43.5416%" y="127.50">core::s..</text></g><g><title>core::slice::sort::unstable::quicksort::quicksort (51 samples, 6.60%)</title><rect x="44.3726%" y="101" width="6.5977%" height="15" fill="rgb(238,133,36)" fg:x="343" fg:w="51"/><text x="44.7059%" y="111.50">core::..</text></g><g><title>core::slice::sort::unstable::quicksort::quicksort (35 samples, 4.53%)</title><rect x="46.4424%" y="85" width="4.5278%" height="15" fill="rgb(238,133,36)" fg:x="359" fg:w="35"/><text x="46.7758%" y="95.50">cor..</text></g><g><title>core::slice::sort::unstable::quicksort::quicksort (21 samples, 2.72%)</title><rect x="48.2536%" y="69" width="2.7167%" height="15" fill="rgb(238,133,36)" fg:x="373" fg:w="21"/><text x="48.5869%" y="79.50">c..</text></g><g><title>core::slice::sort::unstable::quicksort::quicksort (8 samples, 1.03%)</title><rect x="49.9353%" y="53" width="1.0349%" height="15" fill="rgb(238,133,36)" fg:x="386" fg:w="8"/><text x="50.2687%" y="63.50"></text></g><g><title>collapse::stacks::Ranked::add (17 samples, 2.20%)</title><rect x="50.9702%" y="165" width="2.1992%" height="15" fill="rgb(253,152,53)" fg:x="394" fg:w="17"/><text x="51.3036%" y="175.50"></text></g><g><title>core::slice::memchr::memchr_aligned (4 samples, 0.52%)</title><rect x="53.2988%" y="149" width="0.5175%" height="15" fill="rgb(251,133,51)" fg:x="412" fg:w="4"/><text x="53.6322%" y="159.50"></text></g><g><title>collapse::stacks::all_frames (9 samples, 1.16%)</title><rect x="53.1695%" y="165" width="1.1643%" height="15" fill="rgb(243,152,42)" fg:x="411" fg:w="9"/><text x="53.5028%" y="175.50"></text></g><g><title>core::slice::sort::unstable::quicksort::quicksort (6 samples, 0.78%)</title><rect x="54.8512%" y="69" width="0.7762%" height="15" fill="rgb(238,133,36)" fg:x="424" fg:w="6"/><text x="55.1846%" y="79.50"></text></g><g><title>core::slice::sort::unstable::quicksort::quicksort (8 samples, 1.03%)</title><rect x="54.8512%" y="85" width="1.0349%" height="15" fill="rgb(238,133,36)" fg:x="424" fg:w="8"/><text x="55.1846%" y="95.50"></text></g><g><title>core::slice::sort::unstable::quicksort::quicksort (13 samples, 1.68%)</title><rect x="54.5925%" y="101" width="1.6818%" height="15" fill="rgb(238,133,36)" fg:x="422" fg:w="13"/><text x="54.9258%" y="111.50"></text></g><g><title>core::slice::sort::unstable::quicksort::quicksort (17 samples, 2.20%)</title><rect x="54.3338%" y="117" width="2.1992%" height="15" fill="rgb(238,133,36)" fg:x="420" fg:w="17"/><text x="54.6671%" y="127.50"></text></g><g><title>collapse::stacks::ranks (20 samples, 2.59%)</title><rect x="54.3338%" y="165" width="2.5873%" height="15" fill="rgb(236,152,34)" fg:x="420" fg:w="20"/><text x="54.6671%" y="175.50">c..</text></g><g><title>core::slice::sort::unstable::quicksort::quicksort (20 samples, 2.59%)</title><rect x="54.3338%" y="149" width="2.5873%" height="15" fill="rgb(238,133,36)" fg:x="420" fg:w="20"/><text x="54.6671%" y="159.50">c..</text></g><g><title>core::slice::sort::unstable::quicksort::quicksort (20 samples, 2.59%)</title><rect x="54.3338%" y="133" width="2.5873%" height="15" fill="rgb(238,133,36)" fg:x="420" fg:w="20"/><text x="54.6671%" y="143.50">c..</text></g><g><title>libsystem`memmove (13 samples, 1.68%)</title><rect x="56.9211%" y="165" width="1.6818%" height="15" fill="rgb(231,144,29)" fg:x="440" fg:w="13"/><text x="57.2544%" y="175.50"></text></g><g><title>memcpy (9 samples, 1.16%)</title><rect x="58.6028%" y="165" width="1.1643%" height="15" fill="rgb(248,144,48)" fg:x="453" fg:w="9"/><text x="58.9362%" y="175.50"></text></g><g><title>collapse::stacks::write (164 samples, 21.22%)</title><rect x="38.8098%" y="181" width="21.2160%" height="15" fill="rgb(240,152,38)" fg:x="300" fg:w="164"/><text x="39.1432%" y="191.50">collapse::stacks::write</text></g><g><title>core::iter::adapters::map::map_fold (5 samples, 0.65%)</title><rect x="60.0259%" y="181" width="0.6468%" height="15" fill="rgb(243,133,41)" fg:x="464" fg:w="5"/><text x="60.3592%" y="191.50"></text></g><g><title>flintstack_bench::library::ours::perf (463 samples, 59.90%)</title><rect x="1.0349%" y="197" width="59.8965%" height="15" fill="rgb(243,139,42)" fg:x="8" fg:w="463"/><text x="1.3683%" y="207.50">flintstack_bench::library::ours::perf</text></g><g><title>core::str::converts::from_utf8 (9 samples, 1.16%)</title><rect x="61.1902%" y="181" width="1.1643%" height="15" fill="rgb(235,133,33)" fg:x="473" fg:w="9"/><text x="61.5235%" y="191.50"></text></g><g><title>flamegraph::Lines::next (8 samples, 1.03%)</title><rect x="62.3545%" y="181" width="1.0349%" height="15" fill="rgb(230,165,27)" fg:x="482" fg:w="8"/><text x="62.6878%" y="191.50"></text></g><g><title>flamegraph::lines::order (8 samples, 1.03%)</title><rect x="63.9069%" y="181" width="1.0349%" height="15" fill="rgb(243,165,41)" fg:x="494" fg:w="8"/><text x="64.2402%" y="191.50"></text></g><g><title>libsystem`memcmp (8 samples, 1.03%)</title><rect x="63.9069%" y="165" width="1.0349%" height="15" fill="rgb(231,144,29)" fg:x="494" fg:w="8"/><text x="64.2402%" y="175.50"></text></g><g><title>flamegraph::lines::parse (11 samples, 1.42%)</title><rect x="64.9418%" y="181" width="1.4230%" height="15" fill="rgb(243,165,42)" fg:x="502" fg:w="11"/><text x="65.2751%" y="191.50"></text></g><g><title>flamegraph::lines::last_count (11 samples, 1.42%)</title><rect x="64.9418%" y="165" width="1.4230%" height="15" fill="rgb(238,165,36)" fg:x="502" fg:w="11"/><text x="65.2751%" y="175.50"></text></g><g><title>flamegraph::merge::merge (45 samples, 5.82%)</title><rect x="66.3648%" y="181" width="5.8215%" height="15" fill="rgb(244,165,43)" fg:x="513" fg:w="45"/><text x="66.6981%" y="191.50">flame..</text></g><g><title>flamegraph::merge::Frames::close (12 samples, 1.55%)</title><rect x="70.6339%" y="165" width="1.5524%" height="15" fill="rgb(245,165,44)" fg:x="546" fg:w="12"/><text x="70.9672%" y="175.50"></text></g><g><title>alloc::raw_vec::RawVec&lt;flamegraph::merge::Frame&gt;::grow_one (4 samples, 0.52%)</title><rect x="71.6688%" y="149" width="0.5175%" height="15" fill="rgb(251,128,50)" fg:x="554" fg:w="4"/><text x="72.0022%" y="159.50"></text></g><g><title>alloc::raw_vec::RawVecInner::finish_grow (4 samples, 0.52%)</title><rect x="71.6688%" y="133" width="0.5175%" height="15" fill="rgb(234,128,31)" fg:x="554" fg:w="4"/><text x="72.0022%" y="143.50"></text></g><g><title>libsystem_malloc`_realloc (4 samples, 0.52%)</title><rect x="71.6688%" y="117" width="0.5175%" height="15" fill="rgb(238,153,36)" fg:x="554" fg:w="4"/><text x="72.0022%" y="127.50"></text></g><g><title>libsystem`memmove (7 samples, 0.91%)</title><rect x="75.5498%" y="133" width="0.9056%" height="15" fill="rgb(231,144,29)" fg:x="584" fg:w="7"/><text x="75.8831%" y="143.50"></text></g><g><title>flamegraph::svg::xml::escape (24 samples, 3.10%)</title><rect x="73.6093%" y="149" width="3.1048%" height="15" fill="rgb(250,165,49)" fg:x="569" fg:w="24"/><text x="73.9426%" y="159.50">f..</text></g><g><title>util::number::digits (4 samples, 0.52%)</title><rect x="77.2316%" y="149" width="0.5175%" height="15" fill="rgb(233,114,31)" fg:x="597" fg:w="4"/><text x="77.5649%" y="159.50"></text></g><g><title>core::num::imp::bignum::Big64x20::mul_pow2 (6 samples, 0.78%)</title><rect x="81.3713%" y="85" width="0.7762%" height="15" fill="rgb(243,133,41)" fg:x="629" fg:w="6"/><text x="81.7046%" y="95.50"></text></g><g><title>core::num::imp::flt2dec::strategy::dragon::format_exact (16 samples, 2.07%)</title><rect x="80.2070%" y="101" width="2.0699%" height="15" fill="rgb(243,133,42)" fg:x="620" fg:w="16"/><text x="80.5403%" y="111.50"></text></g><g><title>core::fmt::float::float_to_decimal_common_exact (23 samples, 2.98%)</title><rect x="79.4308%" y="117" width="2.9754%" height="15" fill="rgb(243,133,42)" fg:x="614" fg:w="23"/><text x="79.7641%" y="127.50">c..</text></g><g><title>core::fmt::write (29 samples, 3.75%)</title><rect x="78.7840%" y="133" width="3.7516%" height="15" fill="rgb(240,133,38)" fg:x="609" fg:w="29"/><text x="79.1173%" y="143.50">co..</text></g><g><title>flamegraph::svg::frame::FrameWriter::tooltip (79 samples, 10.22%)</title><rect x="72.9625%" y="165" width="10.2199%" height="15" fill="rgb(239,165,37)" fg:x="564" fg:w="79"/><text x="73.2958%" y="175.50">flamegraph..</text></g><g><title>util::number::fixed (42 samples, 5.43%)</title><rect x="77.7490%" y="149" width="5.4334%" height="15" fill="rgb(252,114,52)" fg:x="601" fg:w="42"/><text x="78.0824%" y="159.50">util..</text></g><g><title>flamegraph::svg::write (4 samples, 0.52%)</title><rect x="83.1824%" y="165" width="0.5175%" height="15" fill="rgb(240,165,38)" fg:x="643" fg:w="4"/><text x="83.5157%" y="175.50"></text></g><g><title>libsystem`memmove (6 samples, 0.78%)</title><rect x="84.0880%" y="133" width="0.7762%" height="15" fill="rgb(231,144,29)" fg:x="650" fg:w="6"/><text x="84.4213%" y="143.50"></text></g><g><title>flamegraph::svg::xml::Xml&lt;&amp;mut alloc::vec::Vec&lt;u8&gt;&gt;::rgb (17 samples, 2.20%)</title><rect x="83.6999%" y="165" width="2.1992%" height="15" fill="rgb(232,165,30)" fg:x="647" fg:w="17"/><text x="84.0332%" y="175.50"></text></g><g><title>util::number::integer (16 samples, 2.07%)</title><rect x="83.8292%" y="149" width="2.0699%" height="15" fill="rgb(240,114,39)" fg:x="648" fg:w="16"/><text x="84.1626%" y="159.50"></text></g><g><title>util::number::digits (7 samples, 0.91%)</title><rect x="84.9935%" y="133" width="0.9056%" height="15" fill="rgb(233,114,31)" fg:x="657" fg:w="7"/><text x="85.3269%" y="143.50"></text></g><g><title>libsystem`memmove (10 samples, 1.29%)</title><rect x="86.0285%" y="165" width="1.2937%" height="15" fill="rgb(231,144,29)" fg:x="665" fg:w="10"/><text x="86.3618%" y="175.50"></text></g><g><title>libsystem`memmove (9 samples, 1.16%)</title><rect x="88.7451%" y="149" width="1.1643%" height="15" fill="rgb(231,144,29)" fg:x="686" fg:w="9"/><text x="89.0785%" y="159.50"></text></g><g><title>util::number::digits (8 samples, 1.03%)</title><rect x="90.0388%" y="149" width="1.0349%" height="15" fill="rgb(233,114,31)" fg:x="696" fg:w="8"/><text x="90.3721%" y="159.50"></text></g><g><title>libsystem`memmove (8 samples, 1.03%)</title><rect x="91.2031%" y="133" width="1.0349%" height="15" fill="rgb(231,144,29)" fg:x="705" fg:w="8"/><text x="91.5364%" y="143.50"></text></g><g><title>util::number::fixed (47 samples, 6.08%)</title><rect x="87.3221%" y="165" width="6.0802%" height="15" fill="rgb(252,114,52)" fg:x="675" fg:w="47"/><text x="87.6555%" y="175.50">util:..</text></g><g><title>util::number::integer (18 samples, 2.33%)</title><rect x="91.0737%" y="149" width="2.3286%" height="15" fill="rgb(240,114,39)" fg:x="704" fg:w="18"/><text x="91.4071%" y="159.50"></text></g><g><title>util::number::digits (8 samples, 1.03%)</title><rect x="92.3674%" y="133" width="1.0349%" height="15" fill="rgb(233,114,31)" fg:x="714" fg:w="8"/><text x="92.7007%" y="143.50"></text></g><g><title>libsystem`memmove (5 samples, 0.65%)</title><rect x="94.3079%" y="149" width="0.6468%" height="15" fill="rgb(231,144,29)" fg:x="729" fg:w="5"/><text x="94.6412%" y="159.50"></text></g><g><title>memcpy (4 samples, 0.52%)</title><rect x="94.9547%" y="149" width="0.5175%" height="15" fill="rgb(248,144,48)" fg:x="734" fg:w="4"/><text x="95.2881%" y="159.50"></text></g><g><title>flamegraph::svg::write (187 samples, 24.19%)</title><rect x="72.3157%" y="181" width="24.1915%" height="15" fill="rgb(240,165,38)" fg:x="559" fg:w="187"/><text x="72.6490%" y="191.50">flamegraph::svg::write</text></g><g><title>util::number::integer (24 samples, 3.10%)</title><rect x="93.4023%" y="165" width="3.1048%" height="15" fill="rgb(240,114,39)" fg:x="722" fg:w="24"/><text x="93.7357%" y="175.50">u..</text></g><g><title>util::number::digits (8 samples, 1.03%)</title><rect x="95.4722%" y="149" width="1.0349%" height="15" fill="rgb(233,114,31)" fg:x="738" fg:w="8"/><text x="95.8055%" y="159.50"></text></g><g><title>libsystem`memmove (16 samples, 2.07%)</title><rect x="96.5071%" y="181" width="2.0699%" height="15" fill="rgb(231,144,29)" fg:x="746" fg:w="16"/><text x="96.8404%" y="191.50"></text></g><g><title>util::number::fixed (4 samples, 0.52%)</title><rect x="98.9651%" y="181" width="0.5175%" height="15" fill="rgb(252,114,52)" fg:x="765" fg:w="4"/><text x="99.2984%" y="191.50"></text></g><g><title>all (773 samples, 100%)</title><rect x="0.0000%" y="229" width="100.0000%" height="15" fill="rgb(255,230,55)" fg:x="0" fg:w="773"/><text x="0.3333%" y="239.50"></text></g><g><title>flintstack-bench (773 samples, 100.00%)</title><rect x="0.0000%" y="213" width="100.0000%" height="15" fill="rgb(246,139,45)" fg:x="0" fg:w="773"/><text x="0.3333%" y="223.50">flintstack-bench</text></g><g><title>flintstack_bench::library::ours::svg (302 samples, 39.07%)</title><rect x="60.9314%" y="197" width="39.0686%" height="15" fill="rgb(236,139,34)" fg:x="471" fg:w="302"/><text x="61.2648%" y="207.50">flintstack_bench::library::ours::svg</text></g><g><title>util::number::integer (4 samples, 0.52%)</title><rect x="99.4825%" y="181" width="0.5175%" height="15" fill="rgb(240,114,39)" fg:x="769" fg:w="4"/><text x="99.8159%" y="191.50"></text></g></svg></svg>

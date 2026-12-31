@@ -50,6 +50,9 @@ export const frames = (page) =>
     ),
   );
 
+/** The page's own address. `page.url()` learns about a change made by the script only later. */
+export const address = async (page) => new URL(await page.evaluate(() => location.href));
+
 export const text = (page, id) => page.locator(`#${id}`).textContent();
 
 /** The middle of an element's box, for the mouse: scrolling to SVG text does not work everywhere. */
