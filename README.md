@@ -91,8 +91,8 @@ their old names through a link:
 ln -s "$(command -v flintstack)" ~/.local/bin/inferno-flamegraph
 ```
 
-`pprof`, `flamegraph` (`cargo flamegraph`) and `dua-cli` build and pass their own tests with that line changed; CI
-repeats this on every change. Coming from inferno 0.10 or 0.11, code that names `quick_xml::Error` has to use
+`pprof`, `flamegraph` (`cargo flamegraph`) and `dua-cli` build with that line changed, and each of their own tests ends
+as it does with inferno; CI repeats this on every change. Coming from inferno 0.10 or 0.11, code that names `quick_xml::Error` has to use
 `std::io::Error`. Differences a caller can notice:
 
 | | inferno 0.12.8 | flintstack |

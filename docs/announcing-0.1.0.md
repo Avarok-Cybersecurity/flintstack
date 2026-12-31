@@ -56,8 +56,8 @@ numbers, which is counted the same way. The SVG is written as bytes, without an 
 ## How do I know the results are the same?
 
 CI runs inferno's 220 tests unmodified, feeds random and damaged profiles to both libraries and
-compares every byte, builds three projects that use inferno with that one line changed (`pprof`,
-`flamegraph` and `dua-cli`) and runs their tests, and operates the graphs in Chromium, Firefox and
+compares every byte, runs the tests of three projects that use inferno (`pprof`, `flamegraph` and
+`dua-cli`) with each library and compares the outcome, and operates the graphs in Chromium, Firefox and
 WebKit. The code was written from a specification of observable behaviour, without opening inferno's
 source.
 

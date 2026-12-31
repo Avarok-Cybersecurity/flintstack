@@ -42,7 +42,8 @@ code that names quick_xml::Error has to use std::io::Error.
 
 - Random and mutated input goes through flintstack and inferno 0.12.8 in CI; every byte is compared.
 - inferno's 220 tests run unmodified in CI.
-- pprof, flamegraph (cargo flamegraph) and dua-cli pass their tests with the one line changed, in CI.
+- pprof, flamegraph (cargo flamegraph) and dua-cli build with the one line changed, and
+  their tests end as with inferno, in CI.
 - The graphs are operated in Chromium, Firefox and WebKit in CI.
 
 ## Docs
