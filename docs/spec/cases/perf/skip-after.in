@@ -1,0 +1,11 @@
+# captured on: a test host
+app 100/101 [000] 10.000001:     250000 cycles:u: 
+	ffffffff81000010 do_syscall_64+0x5b ([kernel.kallsyms])
+	    7f0000001000 write+0x14 (/lib/libc.so.6)
+	        55550010 app::io::flush::h0123456789abcdef+0x20 (/usr/bin/app)
+	        55550020 main+0x8 (/usr/bin/app)
+
+app 100/102 [001] 10.000002:     250000 cycles:u: 
+	        55550030 app::work<T>::step(int, char)+0x20 (/usr/bin/app)
+	        55550020 main+0x8 (/usr/bin/app)
+

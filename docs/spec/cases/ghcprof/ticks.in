@@ -1,0 +1,19 @@
+	Sat Jan  1 00:00 2026 Time and Allocation Profiling Report  (Final)
+
+	app +RTS -p -RTS
+
+	total time  =        0.55 secs
+
+COST CENTRE MODULE    SRC                        %time %alloc
+
+go          Data.X    src/X.hs:3:1-9              49.6   57.0
+
+
+                                                                                  individual      inherited
+COST CENTRE   MODULE   SRC                      no.   entries  %time %alloc   %time %alloc  ticks     bytes
+
+MAIN          MAIN     <built-in>               128         0    0.5    0.0   100.0  100.0      2       100
+ CAF          Main     <entire-module>          255         0    0.0    0.1    60.3   57.0      0      5000
+  main        Main     app/Main.hs:(10,1)-(12,5) 256         1   10.4    0.0    60.3   57.0     50     12345
+   go         Data.X   src/X.hs:3:1-9           257         1   49.6   57.0    49.6   57.0    300         0
+ CAF          GHC.IO   <entire-module>          200         0   39.2   42.9    39.2   42.9    200     99999

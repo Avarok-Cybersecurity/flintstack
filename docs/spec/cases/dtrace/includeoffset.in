@@ -1,0 +1,18 @@
+CPU     ID                    FUNCTION:NAME
+  0  999                     :tick-1s
+
+
+              kernel`read+0x10
+              kernel`sys->enter->inner+0x2
+
+              libc`read+0xa
+              app`main+0x1c
+               14
+
+              libc`write+0xa
+              app`main+0x1c
+                3
+
+              libc`read+0xa
+              app`main+0x99
+                2

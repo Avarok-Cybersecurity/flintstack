@@ -1,0 +1,5 @@
+Total;other 3000
+Total;start 10
+Total;start;main 1500
+Total;start;main;idle;nap 2000
+Total;start;main;work 250

@@ -1,0 +1,9 @@
+a 1 1.0: 10 cycles: 
+	ff x (m)
+
+a 1 1.1: 20 faults: 
+	ff y (m)
+
+a 1 1.2: 30 cycles: 
+	ff z (m)
+

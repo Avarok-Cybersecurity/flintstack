@@ -1,0 +1,3 @@
+exit 1
+ERROR No stack counts found
+Error: Custom { kind: InvalidData, error: "No stack counts found" }

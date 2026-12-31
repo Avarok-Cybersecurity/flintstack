@@ -1,0 +1,8 @@
+Call graph:
+    4 T
+      1 f  (in b (c))  + 1
+      1 g  (in b) x) + 1
+      1 worker  (serial)
+      1 h (in q.dylib.dylib)
+
+Total number in stack

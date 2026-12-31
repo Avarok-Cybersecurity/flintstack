@@ -1,0 +1,6 @@
+Level,Function Name,Number of Calls,Elapsed Inclusive Time %,Elapsed Exclusive Time %,Avg Elapsed Inclusive Time,Avg Elapsed Exclusive Time,Module Name,
+0,"app.exe",1,100.00,0.00,1.0,0.0,"app.exe",
+1,"main",2,90.0,10.5,2,1,"app.exe",
+2,"std::vec<int, a>",3,80,70,2,1,"x.dll",
+1,"bar","1,234",5,5,1,1,"y",
+2,"zero",0,5,5,1,1,"y",

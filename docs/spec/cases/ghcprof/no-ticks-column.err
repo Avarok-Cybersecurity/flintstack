@@ -1,0 +1,2 @@
+exit 1
+Error: Custom { kind: InvalidData, error: "Expected 'ticks' column but it was not present" }

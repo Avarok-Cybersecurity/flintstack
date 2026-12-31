@@ -1,0 +1,5 @@
+Total;libc.so`start 10
+Total;libc.so`start;app.exe`main 1500
+Total;libc.so`start;app.exe`main;app.exe`idle;kernel32.dll`nap 2000
+Total;libc.so`start;app.exe`main;app.exe`work 250
+Total;y`other 3000

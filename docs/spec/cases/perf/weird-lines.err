@@ -1,0 +1,4 @@
+exit 0
+WARN Weird stack line: 	broken line
+WARN Weird event line: not an event
+WARN Weird event line: 	ff x (m)

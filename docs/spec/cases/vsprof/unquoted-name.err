@@ -1,0 +1,2 @@
+exit 1
+Error: Custom { kind: InvalidData, error: "Unable to parse function name from line:\n0,a,1,1," }

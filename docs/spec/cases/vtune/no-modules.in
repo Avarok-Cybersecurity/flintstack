@@ -1,0 +1,8 @@
+Function Stack,CPU Time:Self,Module
+Total,0,
+ start,0.0104,libc.so
+  main,1.5,app.exe
+   work,0.25,app.exe
+   idle,0,app.exe
+    nap,2,kernel32.dll
+ other,3,y

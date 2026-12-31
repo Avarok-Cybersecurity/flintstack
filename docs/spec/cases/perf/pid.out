@@ -1,0 +1,2 @@
+app-100;main;app::io::flush;write;do_syscall_64 250000
+app-100;main;app::work<T>::step 250000

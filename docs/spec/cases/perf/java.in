@@ -1,0 +1,4 @@
+java 9 1.0: cycles: 
+	ff Ljava/util/List;::add (/tmp/perf-9.map)
+	fe Lplain (m)
+

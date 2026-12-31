@@ -1,0 +1,10 @@
+exit 0
+WARN Unable to parse line: bad
+    
+WARN Unable to parse line: 
+    
+WARN Unable to parse line: # c
+    
+WARN Unable to parse line: a -1
+    
+WARN Unable to parse line: a x

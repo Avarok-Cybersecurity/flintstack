@@ -1,0 +1,2 @@
+exit 1
+Error: Custom { kind: InvalidData, error: "Expected first line to be header line\n    Level,Function Name,Number of Calls,Elapsed Inclusive Time %,Elapsed Exclusive Time %,Avg Elapsed Inclusive Time,Avg Elapsed Exclusive Time,Module Name,\nbut instead got\n    Level,Function Name\n" }

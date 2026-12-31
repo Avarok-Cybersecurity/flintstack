@@ -1,0 +1,1 @@
+app`main;std::rt::x;<alloc::vec::V as T>::f;core::a;my::m;<core::future::from_generator::GenFuture<T> as F>::poll;libc_read 5

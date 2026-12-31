@@ -1,0 +1,3 @@
+app`main+0x1c;libc`read+0xa;kernel`sys;enter_[i];inner+0x2_[i];kernel`read 14
+app`main+0x1c;libc`write 3
+app`main+0x99;libc`read 2

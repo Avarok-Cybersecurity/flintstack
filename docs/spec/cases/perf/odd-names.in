@@ -1,0 +1,8 @@
+a;b c 1 1.0: cycles: 
+	ff operator()(int) (m)
+	fe (anonymous namespace)::f(int) (m)
+	fd x;y (m)
+	fc Foo.(*Bar).baz (m)
+	fb a::$u7b$$u7b$closure$u7d$$u7d$ (m)
+	fa ns::(anonymous namespace)::g(int) (m)
+

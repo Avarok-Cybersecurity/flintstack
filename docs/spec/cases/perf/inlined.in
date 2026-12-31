@@ -1,0 +1,4 @@
+a 1 1.0: cycles: 
+	ff outer->mid->leaf (/b/a.ko)
+	fe jit_fn (/x/jitted-12-3.so)
+

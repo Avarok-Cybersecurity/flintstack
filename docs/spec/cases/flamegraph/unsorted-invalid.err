@@ -1,0 +1,3 @@
+exit 0
+WARN The input data has fractional sample counts that will be truncated to integers. If you need to retain the extra precision you can scale up the sample data and use the --factor option to scale it back down.
+WARN Ignored 2 lines with invalid format

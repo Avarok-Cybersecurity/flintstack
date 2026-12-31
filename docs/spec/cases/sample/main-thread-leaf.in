@@ -1,0 +1,6 @@
+Call graph:
+    9 T
+      3 a
+      2 com.x.main-thread
+
+Total number in stack

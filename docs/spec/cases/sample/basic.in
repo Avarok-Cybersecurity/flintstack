@@ -1,0 +1,16 @@
+Analysis of sampling app (pid 1) every 1 millisecond
+Process:         app [1]
+
+Call graph:
+    10 Thread_1
+    + 10 start  (in libdyld.dylib) + 1  [0x7fff1]
+    +   10 main  (in app) + 5  [0x101]
+    +     6 work(int)  (in app) + 5  [0x102]
+    +     ! 4 read  (in libsystem_kernel.dylib) + 10  [0x103]
+    +     ! 1 ???  (in <unknown binary>)  [0x104]
+    +     3 idle  (in app) + 5  [0x105]
+    3 Thread_2
+      3 wait  (in libsystem_kernel.dylib) + 10  [0x106]
+
+Total number in stack (recursive counted multiple, when >=5):
+        5       x

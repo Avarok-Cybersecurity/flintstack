@@ -1,0 +1,6 @@
+main;parse;read_[k] 30
+main;parse;lex 12
+main;run;eval;add 25
+main;run;eval;mul 20
+main;run;gc 8
+idle 5

@@ -1,0 +1,3 @@
+parse	href=https://example.invalid/?a=1&b=2	title=Parse <step>
+run	class=hotpath	id=run-1
+eval	href=#x	target=_self

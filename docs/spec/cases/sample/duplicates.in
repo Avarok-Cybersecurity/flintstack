@@ -1,0 +1,6 @@
+Call graph:
+    5 T
+      2 a  (in m)
+      3 a  (in m)
+
+Total number in stack

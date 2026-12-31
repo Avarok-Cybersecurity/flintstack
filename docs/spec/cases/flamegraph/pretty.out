@@ -1,0 +1,88 @@
+<?xml version="1.0" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg version="1.1" width="1200" height="150" onload="init(evt)" viewBox="0 0 1200 150" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:fg="http://github.com/jonhoo/inferno">
+    <!--Flame graph stack visualization. See https://github.com/brendangregg/FlameGraph for latest version, and http://www.brendangregg.com/flamegraphs.html for examples.-->
+    <!--NOTES: -->
+    <defs>
+        <linearGradient id="background" y1="0" y2="1" x1="0" x2="0">
+            <stop stop-color="#eeeeee" offset="5%"/>
+            <stop stop-color="#eeeeb0" offset="95%"/>
+        </linearGradient>
+    </defs>
+    <style type="text/css">
+text { font-family:monospace; font-size:12px }
+#title { text-anchor:middle; font-size:17px; }
+#matched { text-anchor:end; }
+#search { text-anchor:end; opacity:0.1; cursor:pointer; }
+#search:hover, #search.show { opacity:1; }
+#subtitle { text-anchor:middle; font-color:rgb(160,160,160); }
+#unzoom { cursor:pointer; }
+#frames > *:hover { stroke:black; stroke-width:0.5; cursor:pointer; }
+.hide { display:none; }
+.parent { opacity:0.5; }
+</style>
+    <script type="text/ecmascript"></script>
+    <rect x="0" y="0" width="100%" height="150" fill="url(#background)"/>
+    <text id="title" fill="rgb(0,0,0)" x="50.0000%" y="24.00">Flame Graph</text>
+    <text id="details" fill="rgb(0,0,0)" x="10" y="133.00"> </text>
+    <text id="unzoom" class="hide" fill="rgb(0,0,0)" x="10" y="24.00">Reset Zoom</text>
+    <text id="search" fill="rgb(0,0,0)" x="1190" y="24.00">Search</text>
+    <text id="matched" fill="rgb(0,0,0)" x="1190" y="133.00"> </text>
+    <svg id="frames" x="10" width="1180" total_samples="100">
+        <g>
+            <title>idle (5 samples, 5.00%)</title>
+            <rect x="0.0000%" y="85" width="5.0000%" height="15" fill="rgb(227,0,7)" fg:x="0" fg:w="5"/>
+            <text x="0.2500%" y="95.50">idle</text>
+        </g>
+        <g>
+            <title>lex (12 samples, 12.00%)</title>
+            <rect x="5.0000%" y="53" width="12.0000%" height="15" fill="rgb(217,0,24)" fg:x="5" fg:w="12"/>
+            <text x="5.2500%" y="63.50">lex</text>
+        </g>
+        <g>
+            <title>parse (42 samples, 42.00%)</title>
+            <rect x="5.0000%" y="69" width="42.0000%" height="15" fill="rgb(221,193,54)" fg:x="5" fg:w="42"/>
+            <text x="5.2500%" y="79.50">parse</text>
+        </g>
+        <g>
+            <title>read (30 samples, 30.00%)</title>
+            <rect x="17.0000%" y="53" width="30.0000%" height="15" fill="rgb(248,212,6)" fg:x="17" fg:w="30"/>
+            <text x="17.2500%" y="63.50">read</text>
+        </g>
+        <g>
+            <title>add (25 samples, 25.00%)</title>
+            <rect x="47.0000%" y="37" width="25.0000%" height="15" fill="rgb(208,68,35)" fg:x="47" fg:w="25"/>
+            <text x="47.2500%" y="47.50">add</text>
+        </g>
+        <g>
+            <title>eval (45 samples, 45.00%)</title>
+            <rect x="47.0000%" y="53" width="45.0000%" height="15" fill="rgb(232,128,0)" fg:x="47" fg:w="45"/>
+            <text x="47.2500%" y="63.50">eval</text>
+        </g>
+        <g>
+            <title>mul (20 samples, 20.00%)</title>
+            <rect x="72.0000%" y="37" width="20.0000%" height="15" fill="rgb(207,160,47)" fg:x="72" fg:w="20"/>
+            <text x="72.2500%" y="47.50">mul</text>
+        </g>
+        <g>
+            <title>all (100 samples, 100%)</title>
+            <rect x="0.0000%" y="101" width="100.0000%" height="15" fill="rgb(228,23,34)" fg:x="0" fg:w="100"/>
+            <text x="0.2500%" y="111.50"></text>
+        </g>
+        <g>
+            <title>main (95 samples, 95.00%)</title>
+            <rect x="5.0000%" y="85" width="95.0000%" height="15" fill="rgb(218,30,26)" fg:x="5" fg:w="95"/>
+            <text x="5.2500%" y="95.50">main</text>
+        </g>
+        <g>
+            <title>run (53 samples, 53.00%)</title>
+            <rect x="47.0000%" y="69" width="53.0000%" height="15" fill="rgb(220,122,19)" fg:x="47" fg:w="53"/>
+            <text x="47.2500%" y="79.50">run</text>
+        </g>
+        <g>
+            <title>gc (8 samples, 8.00%)</title>
+            <rect x="92.0000%" y="53" width="8.0000%" height="15" fill="rgb(250,228,42)" fg:x="92" fg:w="8"/>
+            <text x="92.2500%" y="63.50">gc</text>
+        </g>
+    </svg>
+</svg>
