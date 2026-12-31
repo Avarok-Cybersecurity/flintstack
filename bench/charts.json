@@ -1,6 +1,6 @@
 {
   "name": "flintstack",
-  "inputs": [],
+  "inputs": ["bench/results/2026-12-31-amd-epyc-7763-64-core-processor.jsonl"],
   "contenders": [
     { "id": "flintstack", "label": "flintstack 0.1.0" },
     { "id": "inferno", "label": "inferno 0.12.8" }

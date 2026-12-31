@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata."
+type: software
+title: "flintstack"
+abstract: >-
+  Interactive flame graph SVGs and profiler stack folding in Rust: perf, DTrace, macOS sample,
+  xctrace, VTune, Visual Studio and GHC. A drop-in replacement for the inferno crate 0.12 with the
+  same API and output. No unsafe code; Rust 1.71.
+authors:
+  - family-names: "Braun"
+    given-names: "Thomas"
+version: "0.1.0"
+date-released: "2026-12-31"
+license: "MIT OR Apache-2.0"
+repository-code: "https://github.com/Avarok-Cybersecurity/flintstack"
+url: "https://flintstack.avarok.net"
+keywords:
+  - "flamegraph"
+  - "profiling"
+  - "perf"
+  - "dtrace"
+  - "svg"
+  - "rust"

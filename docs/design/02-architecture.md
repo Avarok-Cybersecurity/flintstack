@@ -38,7 +38,8 @@ The other formats are small or are trees; each is one pass that keeps the open p
 
 | File | What |
 |---|---|
-| `util/table.rs` | set of slices with dense numbers: open addressing, one allocation for all contents |
+| `util/table.rs` | set of slices with dense numbers: open addressing, contents in chunks that never move |
 | `util/hash.rs` | folded multiply over 8-byte words, seeded at random per call |
 | `util/count.rs` | count per whole line, for `recursive` and `differential` |
 | `util/number.rs` | integers and fixed-point numbers as text |
+| `util/mod.rs` | lines, trimming and text checks for whole blocks |

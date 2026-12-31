@@ -1,0 +1,20 @@
+flintstack is an independent implementation of profiler stack folding and flame graph rendering,
+written from a clean-room behavioural specification (docs/spec/).
+
+Its public API, its command line options and its output are compatible with the inferno crate
+0.12.8, which is licensed under CDDL-1.0. No code, comments, tests or documentation text was taken
+from that crate, from the FlameGraph scripts or from any other copyleft project. The specification
+was written by a separate author from inferno's published API documentation, its metadata and
+black-box runs of its programs; docs/spec/SOURCES.md lists every source and every incident. The
+implementer worked from that specification and from further black-box runs, and never read the
+source of inferno or of FlameGraph. The script in the generated SVG files (src/flamegraph/svg/flame.js)
+is flintstack's own.
+
+inferno 0.12.8 is used, unmodified from crates.io, only as a development-time black-box oracle and
+as a benchmark baseline in the unpublished programs under oracle/ and bench/. Its tests, and three
+projects that depend on it, are downloaded at pinned versions and run in CI (compat/). None of
+these is part of any published build of flintstack, and none is committed here.
+
+Flame graphs were invented by Brendan Gregg: https://www.brendangregg.com/flamegraphs.html
+
+The brand assets under assets/ are flintstack's own.

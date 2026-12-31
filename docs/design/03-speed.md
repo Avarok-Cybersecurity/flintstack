@@ -18,6 +18,10 @@ time goes into reading the same text again and again, so the work per repeated l
 The gain is smallest where little repeats or little is parsed: `recursive` and `differential` read
 lines that are mostly different from each other, and the work is a hash table of whole lines.
 
+- **Text is checked by the block**, once, instead of line by line.
+- **Tables never move their contents.** They grow by chunks, so nothing is copied to make room, and a
+  process that folds many profiles uses the same memory again.
+
 ## Drawing
 
 - **No XML layer.** The writer appends bytes to one buffer. Text is copied in runs between the
