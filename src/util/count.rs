@@ -48,7 +48,8 @@ pub(crate) fn write<const N: usize, W: Write>(
         lines.extend(part.counts.iter().zip(0..).map(|(&count, at)| (part.stacks.get(at), count)));
     }
     if !lines.windows(2).all(|pair| pair[0].0 < pair[1].0) {
-        lines.sort_unstable_by_key(|line| line.0);
+        // Profiles are usually sorted already: the stable sort merges what each part brings.
+        lines.sort_by_key(|line| line.0);
     }
     let mut out = Vec::with_capacity(FLUSH * 2);
     let mut lines = lines.into_iter().peekable();

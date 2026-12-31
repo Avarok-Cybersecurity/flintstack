@@ -5,6 +5,7 @@ pub(crate) mod hash;
 pub(crate) mod number;
 pub(crate) mod table;
 
+use std::borrow::Cow;
 use std::io;
 
 /// The error every malformed input ends in: kind `InvalidData` with a message.
@@ -15,6 +16,12 @@ pub(crate) fn invalid<M: Into<String>>(message: M) -> io::Error {
 /// The error the standard library gives for text that is not UTF-8.
 pub(crate) fn not_utf8() -> io::Error {
     invalid("stream did not contain valid UTF-8")
+}
+
+/// `bytes` as text, with what is not UTF-8 replaced. Checking a whole block is much faster than
+/// the repair, and nearly always enough.
+pub(crate) fn lossy(bytes: &[u8]) -> Cow<'_, str> {
+    std::str::from_utf8(bytes).map_or_else(|_| String::from_utf8_lossy(bytes), Cow::Borrowed)
 }
 
 /// `bytes` without the white space at its start.

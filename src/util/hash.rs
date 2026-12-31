@@ -23,7 +23,19 @@ impl Seed {
 
     pub(crate) fn bytes(self, bytes: &[u8]) -> u64 {
         let mut hash = self.0 ^ bytes.len() as u64;
-        let mut words = bytes.chunks_exact(8);
+        // Long texts: two independent products of sixteen bytes each.
+        let mut blocks = bytes.chunks_exact(32);
+        if bytes.len() >= 32 {
+            // A key from the seed: with a known one, a text could make a factor zero.
+            let key = mix(self.0, K);
+            let mut other = hash ^ K;
+            for b in &mut blocks {
+                hash = mix(hash ^ word(&b[..8]), key ^ word(&b[8..16]));
+                other = mix(other ^ word(&b[16..24]), key ^ word(&b[24..]));
+            }
+            hash = mix(hash ^ self.0, other ^ key);
+        }
+        let mut words = blocks.remainder().chunks_exact(8);
         for w in &mut words {
             hash = mix(hash ^ word(w), K);
         }
