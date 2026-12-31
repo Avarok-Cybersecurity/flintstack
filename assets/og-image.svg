@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="flintstack: a drop-in replacement for inferno 0.12">
+  <title>flintstack: a drop-in replacement for inferno 0.12</title>
+  <rect width="1200" height="630" fill="#14110f"/>
+  <svg x="80" y="96" width="176" height="176" viewBox="0 0 64 64">
+  <rect x="5" y="50" width="54" height="9" rx="1.5" fill="#ff9f85"/>
+  <rect x="5" y="38.5" width="34" height="9" rx="1.5" fill="#ff9f85"/>
+  <rect x="41.5" y="38.5" width="12" height="9" rx="1.5" fill="#ff9f85"/>
+  <rect x="11" y="27" width="22" height="9" rx="1.5" fill="#ff9f85"/>
+  <rect x="17" y="15.5" width="11" height="9" rx="1.5" fill="#ff9f85"/>
+  <path d="M45 4 L48.6 14.4 L59 18 L48.6 21.6 L45 32 L41.4 21.6 L31 18 L41.4 14.4 Z" fill="#67e8f9"/>
+  </svg>
+  <g font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="296" y="215" font-size="108" font-weight="700" fill="#faf3ee">flintstack</text>
+    <text x="80" y="362" font-size="44" font-weight="600" fill="#faf3ee">A drop-in replacement for inferno 0.12</text>
+    <text x="80" y="420" font-size="30" fill="#cdbfb6">Profiler output to folded stacks to interactive flame graph SVG, in Rust</text>
+    <text x="80" y="470" font-size="30" fill="#cdbfb6">The same graph as inferno, compared byte for byte outside the script</text>
+    <text x="80" y="560" font-size="24" fill="#cdbfb6">MIT OR Apache-2.0 · github.com/Avarok-Cybersecurity/flintstack</text>
+  </g>
+</svg>

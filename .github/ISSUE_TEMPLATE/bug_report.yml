@@ -1,0 +1,34 @@
+name: Bug report
+description: Output that differs from inferno 0.12, a panic, or a slowdown.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command or code, what you expected, and what flintstack wrote instead.
+    validations:
+      required: true
+  - type: input
+    id: input
+    attributes:
+      label: Input
+      description: "A few lines of the profile that show the problem. Replace private names first."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: flintstack version or commit
+    validations:
+      required: true
+  - type: input
+    id: rustc
+    attributes:
+      label: rustc --version and target
+    validations:
+      required: true
+  - type: textarea
+    id: compat
+    attributes:
+      label: Output of inferno 0.12 (if known)

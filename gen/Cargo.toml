@@ -1,0 +1,8 @@
+[package]
+name = "flintstack-gen"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Seeded profiler-output generators shared by the differential tests and the benchmarks."
+
+[dependencies]

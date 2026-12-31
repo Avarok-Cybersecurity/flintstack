@@ -66,3 +66,18 @@ files. The CDDL is a file-based copyleft licence, so its code cannot be used in 
 `MIT OR Apache-2.0` crate. Such a crate has to be written without that code. Names of public items,
 option names, file formats and message texts are given here for compatibility. This is an engineering
 assessment, not legal advice.
+
+## Corrections found while implementing
+
+The golden cases and the original agree. These statements in the text were too coarse, were corrected by further black-box
+runs of the original programs, and are superseded by this list:
+
+- dtrace: the argument list is cut at the last `(` or `<` that follows a `::`, before `->` is split. Without `::` nothing is cut.
+- perf, `skip_after`: the name is compared after a hash was removed and escapes were decoded, with its arguments, before `->` is split.
+- `sample`: a stack is not written if it ends in `read`, `__select`, `kevent`, `__psynch_cvwait`, `__semwait_signal`,
+  `semaphore_wait_trap`, `mach_msg_trap`, `__workq_kernreturn`, `__wait4` or `__ulock_wait`. (`main-thread` ends in `read`.)
+- VTune: the level is the number of spaces before the quote; spaces inside the quotes belong to the name.
+- Visual Studio: a number needs a separator (space, `,` or `.`) between every three digits, or the error is
+  `Missing thousands separator in number 'TEXT'`. A row is written when a row at its level or above follows; at the end of the
+  input only the last row is written, so its callers are lost.
+- xctrace: a row that only names a `tagged-backtrace` by `ref` is not counted, and an unknown `ref` there is no error.

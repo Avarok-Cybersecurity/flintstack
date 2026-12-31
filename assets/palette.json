@@ -1,0 +1,9 @@
+{
+  "name": "flintstack",
+  "accent": { "light": "#b42318", "dark": "#ff9f85" },
+  "brand": { "light": "#155e75", "dark": "#67e8f9" },
+  "mark": {
+    "light": { "frame": "#b42318", "spark": "#155e75" },
+    "dark": { "frame": "#ff9f85", "spark": "#67e8f9" }
+  }
+}
