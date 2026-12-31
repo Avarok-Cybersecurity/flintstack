@@ -1,0 +1,23 @@
+# Design
+
+flintstack does two things: it folds what profilers print into one line per distinct stack, and it
+draws folded stacks as an SVG. Both are streams of bytes in and bytes out.
+
+| Note | What it covers |
+|---|---|
+| [01-interface.md](design/01-interface.md) | why the API is inferno's, and what was left open |
+| [02-architecture.md](design/02-architecture.md) | modules, data flow, threads |
+| [03-speed.md](design/03-speed.md) | where the time goes and what was done about it |
+| [04-proof.md](design/04-proof.md) | how equal output is checked |
+| [05-bench.md](design/05-bench.md) | how the benchmarks are measured |
+
+Rules the code keeps:
+
+- **No I/O in the core.** Everything takes a reader and a writer. Only `from_files`,
+  `collapse_file` and the program open files.
+- **No panic on input.** A profile is untrusted text. A fault is an `io::Error` of the kind
+  `InvalidData`; two fuzz targets look for panics on every change.
+- **No `unsafe`**, enforced with `#![forbid(unsafe_code)]`.
+- **The same bytes for every number of threads**, and for every run.
+- **Three small dependencies**: `log` and `rgb`, because their types are part of the API, and
+  `memchr`.
