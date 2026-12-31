@@ -5,6 +5,11 @@ name: Benchmarks
 
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: "Instead of measuring, draw flame graphs of these workloads (separated by spaces)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -12,6 +17,7 @@ permissions:
 jobs:
   measure:
     name: measure
+    if: inputs.profile == ''
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -28,4 +34,42 @@ jobs:
         with:
           name: bench-results
           path: bench/results/*.jsonl
+          if-no-files-found: error
+
+  # Where this library spends its time, drawn with this library.
+  profile:
+    name: profile
+    if: inputs.profile != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      WORKLOADS: ${{ inputs.profile }}
+      CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+      RUSTFLAGS: -C force-frame-pointers=yes
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - run: cargo build --release --locked --manifest-path bench/Cargo.toml
+      - run: cargo build --release --locked
+      - run: sudo apt-get update && sudo apt-get install -y linux-tools-common "linux-tools-$(uname -r)"
+      - run: |
+          sudo sysctl kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
+          mkdir graphs
+          read -ra workloads <<<"$WORKLOADS"
+          for workload in "${workloads[@]}"; do
+            for _ in 1 2 3 4 5; do
+              perf record -q -e cpu-clock -F 2000 -g -o perf.data -- \
+                bench/target/release/flintstack-bench "$workload" flintstack 1 >/dev/null
+              perf script -i perf.data 2>/dev/null >> script.txt
+            done
+            target/release/flintstack collapse-perf script.txt > "graphs/$workload.folded"
+            target/release/flintstack flamegraph --title "$workload" "graphs/$workload.folded" > "graphs/$workload.svg"
+            rm script.txt
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: graphs
+          path: graphs
           if-no-files-found: error
