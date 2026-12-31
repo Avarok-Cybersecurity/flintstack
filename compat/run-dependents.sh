@@ -25,7 +25,7 @@ outcomes() {
   local dir=$1 file=$2
   shift 2
   (cd "$dir" && cargo "$@" --no-fail-fast 2>&1) | tee "$file.log" | grep -E '^(error|test )' || true
-  grep -oE '^test [^ ]+ (- .* )?\.\.\. (ok|FAILED|ignored)' "$file.log" | sort > "$file"
+  { grep -oE '^test [^ ]+ (- .* )?\.\.\. (ok|FAILED|ignored)' "$file.log" || true; } | sort > "$file"
   grep -q '^test result:' "$file.log" || { echo "::error::the tests did not run; see above" >&2; exit 1; }
 }
 
