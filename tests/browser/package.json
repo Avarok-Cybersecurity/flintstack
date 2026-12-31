@@ -2,6 +2,6 @@
   "name": "flintstack-browser-tests",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test" },
+  "scripts": { "test": "node --test --test-timeout=60000" },
   "devDependencies": { "playwright": "1.59.1" }
 }

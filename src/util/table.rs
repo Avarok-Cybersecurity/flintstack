@@ -2,7 +2,8 @@
 
 /// Each distinct slice gets the next index, starting at 0. The caller supplies the hash.
 pub(crate) struct SliceTable<T> {
-    items: Vec<T>,
+    /// The contents, in chunks that never move: growing copies nothing.
+    chunks: Vec<Vec<T>>,
     entries: Vec<Entry>,
     /// Open addressing with linear probing; `EMPTY` or an index into `entries`.
     slots: Vec<u32>,
@@ -10,16 +11,20 @@ pub(crate) struct SliceTable<T> {
 
 struct Entry {
     hash: u64,
+    chunk: usize,
     start: usize,
     len: usize,
 }
 
 const EMPTY: u32 = u32::MAX;
 const FIRST_SLOTS: usize = 64;
+/// Items in the first chunk. Each new one is twice as large, up to `LARGEST_CHUNK`.
+const FIRST_CHUNK: usize = 1 << 10;
+const LARGEST_CHUNK: usize = 1 << 18;
 
 impl<T: Copy + Eq> SliceTable<T> {
     pub(crate) fn new() -> Self {
-        Self { items: Vec::new(), entries: Vec::new(), slots: vec![EMPTY; FIRST_SLOTS] }
+        Self { chunks: Vec::new(), entries: Vec::new(), slots: vec![EMPTY; FIRST_SLOTS] }
     }
 
     pub(crate) fn len(&self) -> usize {
@@ -27,8 +32,11 @@ impl<T: Copy + Eq> SliceTable<T> {
     }
 
     pub(crate) fn get(&self, index: u32) -> &[T] {
-        let e = &self.entries[index as usize];
-        &self.items[e.start..e.start + e.len]
+        self.contents(&self.entries[index as usize])
+    }
+
+    fn contents(&self, e: &Entry) -> &[T] {
+        &self.chunks[e.chunk][e.start..e.start + e.len]
     }
 
     /// The index of the concatenation of `parts`.
@@ -44,16 +52,29 @@ impl<T: Copy + Eq> SliceTable<T> {
         };
         let index = u32::try_from(self.entries.len()).ok().filter(|&i| i != EMPTY);
         let index = index.expect("fewer than 2^32 - 1 distinct entries");
-        let start = self.items.len();
+        let len = parts.iter().map(|part| part.len()).sum();
+        let chunk = self.chunk_for(len);
+        let start = self.chunks[chunk].len();
         for part in parts {
-            self.items.extend_from_slice(part);
+            self.chunks[chunk].extend_from_slice(part);
         }
-        self.entries.push(Entry { hash, start, len: self.items.len() - start });
+        self.entries.push(Entry { hash, chunk, start, len });
         self.slots[at] = index;
         if self.entries.len() * 2 > self.slots.len() {
             self.grow();
         }
         (index, true)
+    }
+
+    /// The last chunk, or a new one if `len` more items would make it move.
+    fn chunk_for(&mut self, len: usize) -> usize {
+        let size = match self.chunks.last() {
+            Some(last) if last.capacity() - last.len() >= len => return self.chunks.len() - 1,
+            Some(last) => (last.capacity() * 2).min(LARGEST_CHUNK),
+            None => FIRST_CHUNK,
+        };
+        self.chunks.push(Vec::with_capacity(size.max(len)));
+        self.chunks.len() - 1
     }
 
     /// The index of an entry, or the free slot where it belongs.
@@ -67,19 +88,11 @@ impl<T: Copy + Eq> SliceTable<T> {
                 return Err(at);
             }
             let e = &self.entries[index as usize];
-            if e.hash == hash && e.len == len && self.is_concat(e.start, parts) {
+            if e.hash == hash && e.len == len && is_concat(self.contents(e), parts) {
                 return Ok(index);
             }
             at = (at + 1) & mask;
         }
-    }
-
-    fn is_concat(&self, mut start: usize, parts: &[&[T]]) -> bool {
-        parts.iter().all(|part| {
-            let same = self.items[start..start + part.len()] == **part;
-            start += part.len();
-            same
-        })
     }
 
     fn grow(&mut self) {
@@ -95,9 +108,30 @@ impl<T: Copy + Eq> SliceTable<T> {
     }
 }
 
+/// Whether `whole` is the concatenation of `parts`, which have its length together.
+fn is_concat<T: Eq>(mut whole: &[T], parts: &[&[T]]) -> bool {
+    parts.iter().all(|part| {
+        let (start, rest) = whole.split_at(part.len());
+        whole = rest;
+        start == *part
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn long_and_empty_contents_have_room() {
+        let mut table = SliceTable::new();
+        let texts = [0, 1, FIRST_CHUNK, LARGEST_CHUNK + 1, 3].map(|len| vec![len as u8; len]);
+        for (text, index) in texts.iter().zip(0..) {
+            assert_eq!(table.insert(index, &[text]), (index as u32, true));
+        }
+        for (text, index) in texts.iter().zip(0..) {
+            assert_eq!(table.get(index), &text[..]);
+        }
+    }
 
     #[test]
     fn indexes_are_dense_and_stable_even_when_every_hash_collides() {

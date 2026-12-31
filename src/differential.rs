@@ -22,7 +22,7 @@ use log::warn;
 
 use crate::util::count::{self, parse_count, Counts};
 use crate::util::hash::Seed;
-use crate::util::lossy;
+use crate::util::{lines, lossy};
 
 /// How to compare two profiles.
 #[derive(Clone, Copy, Debug, Default)]
@@ -114,15 +114,7 @@ struct Side<'a> {
 impl Side<'_> {
     fn lines(&mut self, block: &[u8]) {
         let text = lossy(block);
-        let mut rest = &*text;
-        while let Some(end) = memchr::memchr(b'\n', rest.as_bytes()) {
-            let (line, others) = rest.split_at(end + 1);
-            self.line(line);
-            rest = others;
-        }
-        if !rest.is_empty() {
-            self.line(rest);
-        }
+        lines(&text).for_each(|line| self.line(line));
     }
 
     fn line(&mut self, text: &str) {

@@ -66,6 +66,11 @@ fn types_have_the_traits_that_callers_rely_on() {
 #[test]
 fn defaults_are_the_documented_ones() {
     let opt = Options::default();
+    assert_eq!((defaults::FONT_SIZE, defaults::FONT_WIDTH, defaults::FACTOR), (12, 0.59, 1.0));
+    assert_eq!((defaults::FRAME_HEIGHT, defaults::MIN_WIDTH), (16, 0.01));
+    assert_eq!((defaults::TITLE, defaults::COUNT_NAME), ("Flame Graph", "samples"));
+    assert_eq!((defaults::NAME_TYPE, defaults::FONT_TYPE), ("Function:", "monospace"));
+    assert_eq!((defaults::COLORS, defaults::SEARCH_COLOR), ("hot", "#e600e6"));
     assert_eq!(opt.colors, Palette::Basic(BasicPalette::Hot));
     assert_eq!(opt.title, defaults::TITLE);
     assert_eq!(opt.count_name, defaults::COUNT_NAME);

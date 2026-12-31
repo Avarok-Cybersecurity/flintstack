@@ -2,7 +2,7 @@
 
 use std::io::{self, BufRead};
 
-use crate::util::not_utf8;
+use crate::util::{lines, not_utf8};
 
 /// The whole input as lines without their line breaks; bytes that are not UTF-8 are replaced.
 pub(super) fn read_lossy<R: BufRead>(mut reader: R) -> io::Result<String> {
@@ -18,12 +18,20 @@ pub(super) fn for_lines(
     mut take: impl FnMut(&str) -> io::Result<()>,
 ) -> io::Result<()> {
     let valid = match std::str::from_utf8(block) {
-        Ok(text) => return text.lines().try_for_each(take),
+        Ok(text) => return unbroken(text).try_for_each(take),
         Err(e) => &block[..e.valid_up_to()],
     };
-    let lines = &valid[..memchr::memrchr(b'\n', valid).map_or(0, |at| at + 1)];
-    std::str::from_utf8(lines).unwrap_or_default().lines().try_for_each(&mut take)?;
+    let whole = &valid[..memchr::memrchr(b'\n', valid).map_or(0, |at| at + 1)];
+    unbroken(std::str::from_utf8(whole).unwrap_or_default()).try_for_each(&mut take)?;
     Err(not_utf8())
+}
+
+/// Like `text.lines()`.
+fn unbroken(text: &str) -> impl Iterator<Item = &str> {
+    lines(text).map(|line| match line.strip_suffix('\n') {
+        Some(line) => line.strip_suffix('\r').unwrap_or(line),
+        None => line,
+    })
 }
 
 /// The stack of open frames of a format that shows depth by indentation.
