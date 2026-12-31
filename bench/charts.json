@@ -1,0 +1,35 @@
+{
+  "name": "flintstack",
+  "inputs": [],
+  "contenders": [
+    { "id": "flintstack", "label": "flintstack 0.1.0" },
+    { "id": "inferno", "label": "inferno 0.12.8" }
+  ],
+  "headline": { "workload": "perf-to-svg", "threads": "all" },
+  "families": [
+    {
+      "id": "svg",
+      "title": "Drawing flame graphs",
+      "workloads": [
+        { "id": "perf-to-svg", "label": "perf to SVG", "threads": ["all", 1] },
+        { "id": "svg", "label": "folded to SVG", "threads": [1] },
+        { "id": "svg-wide", "label": "distinct stacks to SVG", "threads": [1] },
+        { "id": "svg-small", "label": "small folded to SVG", "threads": [1] },
+        { "id": "diff", "label": "compare two profiles", "threads": [1] }
+      ]
+    },
+    {
+      "id": "fold",
+      "title": "Folding profiler output",
+      "workloads": [
+        { "id": "perf", "label": "perf", "threads": ["all", 1] },
+        { "id": "perf-wide", "label": "perf, distinct stacks", "threads": ["all", 1] },
+        { "id": "perf-small", "label": "perf, small", "threads": ["all", 1] },
+        { "id": "guess-perf", "label": "guess (perf)", "threads": ["all", 1] },
+        { "id": "dtrace", "label": "DTrace", "threads": ["all", 1] },
+        { "id": "xctrace", "label": "xctrace", "threads": [1] },
+        { "id": "recursive", "label": "recursive", "threads": ["all", 1] }
+      ]
+    }
+  ]
+}
