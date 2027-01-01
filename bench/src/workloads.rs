@@ -1,4 +1,4 @@
-//! What is measured. Every input is generated from a fixed seed.
+//! What is measured: inputs generated from a fixed seed, and recordings of real programs.
 
 use flintstack_gen::Workload as Tree;
 
@@ -32,6 +32,17 @@ fn wide_tree(seed: u64, symbols: usize) -> Tree {
     Tree::new(seed, symbols, (20, 70), 32)
 }
 
+/// The directory that `scripts/bench/record.sh` wrote to.
+pub const RECORDINGS: &str = "FLINTSTACK_RECORDINGS";
+
+/// What `perf script` printed for a real program.
+fn recording(name: &str) -> Vec<String> {
+    let dir = std::env::var(RECORDINGS).expect("FLINTSTACK_RECORDINGS names the recordings");
+    let path = std::path::Path::new(&dir).join(format!("{name}.perf"));
+    let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    vec![String::from_utf8(bytes).expect("a recording in UTF-8")]
+}
+
 const fn on(
     name: &'static str,
     parallel: bool,
@@ -59,4 +70,18 @@ pub const WORKLOADS: &[Workload] = &[
         || vec![wide_tree(6, 4000).folded(10_000), wide_tree(6, 4000).folded(12_000)],
         run!(diff),
     ),
+];
+
+/// Recordings of real programs, folded, and folded and drawn. They exist only where perf ran.
+pub const REAL: &[Workload] = &[
+    on("real-rustc", true, || recording("rustc"), run!(perf)),
+    on("real-git", true, || recording("git"), run!(perf)),
+    on("real-python", true, || recording("python"), run!(perf)),
+    on("real-sqlite", true, || recording("sqlite"), run!(perf)),
+    on("real-machine", true, || recording("machine"), run!(perf)),
+    on("real-rustc-to-svg", true, || recording("rustc"), run!(whole)),
+    on("real-git-to-svg", true, || recording("git"), run!(whole)),
+    on("real-python-to-svg", true, || recording("python"), run!(whole)),
+    on("real-sqlite-to-svg", true, || recording("sqlite"), run!(whole)),
+    on("real-machine-to-svg", true, || recording("machine"), run!(whole)),
 ];
