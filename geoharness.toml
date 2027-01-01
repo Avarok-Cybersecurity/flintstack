@@ -64,6 +64,7 @@ mainSelector = "main"
 "/docs/design/" = ["docs/DESIGN.md"]
 "/docs/compat/" = ["docs/COMPAT.md"]
 "/docs/dependencies/" = ["docs/DEPENDENCIES.md"]
+"/docs/should-you-replace-inferno/" = ["docs/should-you-replace-inferno.md"]
 "/docs/announcing-0.1.0/" = ["docs/announcing-0.1.0.md"]
 "/docs/design/01-interface/" = ["docs/design/01-interface.md"]
 "/docs/design/02-architecture/" = ["docs/design/02-architecture.md"]

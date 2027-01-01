@@ -18,6 +18,8 @@ The code is that of 0.1.0; the documentation changed.
 ### Added
 
 - `docs/DEPENDENCIES.md`: the 3 dependencies, and why each one stays.
+- A check that the library runs inside WebAssembly and draws the same bytes there.
+- `docs/should-you-replace-inferno.md`: who should switch, and who should not.
 
 ## [0.1.0] - 2026-12-31
 

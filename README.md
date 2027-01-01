@@ -11,7 +11,7 @@ alt="flintstack" height="72">
 
 Folds the output of `perf`, DTrace, macOS `sample`, `xctrace`, VTune, Visual Studio and GHC, and draws it as an SVG
 with zoom and search. The API and the output are those of the inferno crate 0.12, whose 220 tests pass unmodified.
-MIT OR Apache-2.0, no `unsafe`, 3 dependencies where inferno has 46, Rust 1.71.
+MIT OR Apache-2.0, no `unsafe`, 3 dependencies where inferno has 46, runs in WebAssembly, Rust 1.71.
 
 [![crates.io](https://img.shields.io/crates/v/flintstack?style=flat-square&color=b42318)](https://crates.io/crates/flintstack)
 [![docs.rs](https://img.shields.io/docsrs/flintstack?style=flat-square)](https://docs.rs/flintstack)
@@ -215,8 +215,8 @@ Design notes: [docs/DESIGN.md](docs/DESIGN.md).
 **Is flintstack a drop-in replacement for inferno?** Yes, for inferno 0.12: rename the dependency as shown above. All
 220 tests of inferno 0.12.8 pass unmodified, and random input gives the same bytes from both on every change.
 
-**Is flintstack faster than inferno?** Yes, in every workload of the [table](#benchmarks). The gain is largest for
-drawing, and smallest for merging recursion and comparing two profiles.
+**Why not contribute to inferno instead?** A fix belongs there. A licence and a new core don't fit in a pull request; [this
+article](docs/should-you-replace-inferno.md) makes the case against flintstack first and then answers it.
 
 **How do I make a flame graph of a Rust program?** Record with `perf record --call-graph dwarf`, then
 `perf script | flintstack collapse-perf | flintstack flamegraph > graph.svg`. On macOS, `sample <pid> -file out.txt` and
