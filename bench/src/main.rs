@@ -1,6 +1,8 @@
 //! `flintstack-bench list` prints the workloads. `flintstack-bench <workload> <library> <threads>`
 //! prints one JSON line: the median time of five runs after a warm-up, in this process, from input
 //! in memory to output in memory, and the memory the first run added at its peak (Linux only).
+//! `list-real` and the `real-*` workloads need the recordings of `scripts/bench/record.sh`;
+//! `<workload> same <threads>` fails unless both libraries give the same output.
 #![forbid(unsafe_code)]
 
 mod library;
@@ -10,7 +12,7 @@ use std::hint::black_box;
 use std::time::Instant;
 
 use library::{Flintstack, Inferno, Library};
-use workloads::{Workload, WORKLOADS};
+use workloads::{Workload, REAL, WORKLOADS};
 
 const SAMPLES: usize = 5;
 
@@ -48,20 +50,50 @@ fn measure<L: Library>(workload: &Workload, threads: usize) {
     );
 }
 
+fn find(name: &str) -> &'static Workload {
+    WORKLOADS.iter().chain(REAL).find(|w| w.name == name).expect("a workload")
+}
+
+/// The script in a graph is each library's own and is not compared.
+fn without_script(output: Vec<u8>) -> String {
+    let text = String::from_utf8(output).expect("output in UTF-8");
+    match (text.find("<script"), text.find("</script>")) {
+        (Some(start), Some(end)) => format!("{}{}", &text[..start], &text[end..]),
+        _ => text,
+    }
+}
+
+fn same(workload: &Workload, threads: usize) {
+    let input = (workload.input)();
+    let [ours, theirs] = [Flintstack::NEW, Inferno::NEW]
+        .map(|kind| without_script((workload.run)(kind, &input, threads)));
+    if let Some((line, (a, b))) =
+        ours.lines().zip(theirs.lines()).enumerate().find(|(_, (a, b))| a != b)
+    {
+        panic!("{} differs in line {}:\n{a}\n{b}", workload.name, line + 1);
+    }
+    assert_eq!(ours.len(), theirs.len(), "{}: one output is longer", workload.name);
+    println!("{}: the same {} bytes", workload.name, ours.len());
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args[..] {
         ["list"] => WORKLOADS.iter().for_each(|w| println!("{} {}", w.name, w.parallel)),
+        ["list-real"] => REAL.iter().for_each(|w| println!("{} {}", w.name, w.parallel)),
         [name, library, threads] => {
-            let workload = WORKLOADS.iter().find(|w| w.name == name).expect("a workload");
+            let workload = find(name);
             let threads = threads.parse().expect("a number of threads");
             match library {
+                "same" => same(workload, threads),
                 "flintstack" => measure::<Flintstack>(workload, threads),
                 "inferno" => measure::<Inferno>(workload, threads),
                 _ => panic!("no library {library}"),
             }
         }
-        _ => panic!("usage: flintstack-bench list | <workload> <library> <threads>"),
+        _ => panic!(
+            "usage: flintstack-bench list | list-real | <workload> <library | same> <threads>"
+        ),
     }
 }

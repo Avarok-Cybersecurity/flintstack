@@ -18,6 +18,10 @@ Rules the code keeps:
 - **No panic on input.** A profile is untrusted text. A fault is an `io::Error` of the kind
   `InvalidData`; two fuzz targets look for panics on every change.
 - **No `unsafe`**, enforced with `#![forbid(unsafe_code)]`.
+- **Runs in WebAssembly.** Without the `cli` and `multithreaded` features the library builds for
+  `wasm32-unknown-unknown` and asks its host for nothing; CI compares its SVG with the native one.
+- exception (no_std): the API is inferno's, which takes `std::io::BufRead` and `Write` and returns
+  `std::io::Error`. A core without `std` could not be a drop-in replacement.
 - **The same bytes for every number of threads**, and for every run.
 - **Three small dependencies**: `log` and `rgb`, because their types are part of the API, and
   `memchr`.

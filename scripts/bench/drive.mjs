@@ -1,17 +1,22 @@
 // Runs every benchmark cell in 5 fresh processes, in random order, and appends one JSON
 // line per process to bench/results/<date>-<machine>.jsonl with the machine and the 1-minute load
 // recorded on each line. Waits while the load is at or above --max-load.
-// Usage: node scripts/bench/drive.mjs --max-load <n> [--reps 5]
+// With --recordings, the real programs recorded by scripts/bench/record.sh are measured too, after a
+// check that both libraries give the same output for them.
+// Usage: node scripts/bench/drive.mjs --max-load <n> [--reps 5] [--recordings <dir>]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import os from 'node:os';
+import { resolve } from 'node:path';
 
 const arg = (name) => {
   const i = process.argv.indexOf(`--${name}`);
   return i < 0 ? undefined : process.argv[i + 1];
 };
 const maxLoad = Number(arg('max-load'));
-if (!(maxLoad > 0)) throw new Error('usage: drive.mjs --max-load <n> [--reps 5]');
+if (!(maxLoad > 0)) throw new Error('usage: drive.mjs --max-load <n> [--reps 5] [--recordings <dir>]');
+const recordings = arg('recordings');
+if (recordings !== undefined) process.env.FLINTSTACK_RECORDINGS = resolve(recordings);
 const reps = Number(arg('reps') ?? '5');
 const root = new URL('../..', import.meta.url).pathname;
 const bin = `${root}bench/target/release/flintstack-bench`;
@@ -31,7 +36,10 @@ const machine = {
   rustc: sh('rustc', ['--version']),
 };
 // Every workload with one thread, and with every core where threads matter.
-const cells = sh(bin, ['list']).split('\n').flatMap((line) => {
+const lines = (list) => sh(bin, [list]).split('\n');
+const real = recordings === undefined ? [] : lines('list-real');
+for (const line of real) console.log(sh(bin, [line.split(' ')[0], 'same', String(machine.cores)]));
+const cells = [...lines('list'), ...real].flatMap((line) => {
   const [workload, parallel] = line.split(' ');
   const threads = parallel === 'true' && machine.cores > 1 ? [1, machine.cores] : [1];
   return threads.flatMap((n) => ['flintstack', 'inferno'].map((library) => [workload, library, String(n)]));

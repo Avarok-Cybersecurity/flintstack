@@ -1,12 +1,28 @@
 {
   "name": "flintstack",
-  "inputs": ["bench/results/2026-12-31-amd-epyc-7763-64-core-processor.jsonl"],
+  "inputs": ["bench/results/2027-01-01-amd-epyc-9v74-80-core-processor.jsonl"],
   "contenders": [
     { "id": "flintstack", "label": "flintstack 0.1.0" },
     { "id": "inferno", "label": "inferno 0.12.8" }
   ],
-  "headline": { "workload": "perf-to-svg", "threads": "all" },
+  "headline": { "workload": "real-rustc-to-svg", "threads": "all", "input": "recorded from the Rust compiler" },
   "families": [
+    {
+      "id": "real",
+      "title": "Recordings of real programs",
+      "workloads": [
+        { "id": "real-rustc-to-svg", "label": "Rust compiler to SVG", "threads": ["all"] },
+        { "id": "real-machine-to-svg", "label": "whole machine to SVG", "threads": ["all"] },
+        { "id": "real-python-to-svg", "label": "Python to SVG", "threads": ["all"] },
+        { "id": "real-git-to-svg", "label": "git to SVG", "threads": ["all"] },
+        { "id": "real-sqlite-to-svg", "label": "SQLite to SVG", "threads": ["all"] },
+        { "id": "real-rustc", "label": "Rust compiler, folded", "threads": ["all"] },
+        { "id": "real-machine", "label": "whole machine, folded", "threads": ["all"] },
+        { "id": "real-python", "label": "Python, folded", "threads": ["all"] },
+        { "id": "real-git", "label": "git, folded", "threads": ["all"] },
+        { "id": "real-sqlite", "label": "SQLite, folded", "threads": ["all"] }
+      ]
+    },
     {
       "id": "svg",
       "title": "Drawing flame graphs",

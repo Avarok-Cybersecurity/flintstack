@@ -6,7 +6,8 @@
 > tests pass unmodified. It is an independent, clean-room implementation with no unsafe code.
 
 Crate: flintstack; crates.io https://crates.io/crates/flintstack
-Version: 0.1.0
+Version: 0.1.1
+Dependencies: 3 on all levels with default features (inferno 0.12.8: 46); docs/DEPENDENCIES.md
 License: MIT OR Apache-2.0
 Repository: https://github.com/Avarok-Cybersecurity/flintstack
 Website: https://flintstack.avarok.net
@@ -18,7 +19,7 @@ Rust: 1.71 or newer; Linux, macOS, Windows
 Rename the dependency; no source change.
 
     [dependencies]
-    inferno = { package = "flintstack", version = "0.1" }   # was inferno = "0.12"
+    inferno = { package = "flintstack", version = "=0.1.1" }   # was inferno = "0.12"
 
 The features multithreaded, nameattr and cli are the same. The program flintstack has a command for
 each of inferno's eleven programs and answers to their names through a link. From 0.10 and 0.11:
@@ -28,15 +29,14 @@ code that names quick_xml::Error has to use std::io::Error.
 
     perf script | flintstack collapse-perf | flintstack flamegraph > graph.svg
 
-## Speed (AMD EPYC 7763, 4 logical cores, GitHub runner, median of 5 processes)
+## Speed (AMD EPYC 9V74, 4 logical cores, GitHub runner, median of 5 processes)
 
-- 81.1 MB of perf output to SVG, 4 threads: 3.14x faster (132 ms vs 416 ms).
-- Folding perf output, 1 thread: 3.27x faster (140 ms vs 457 ms).
-- Folding DTrace output, 1 thread: 3.13x faster (110 ms vs 344 ms).
-- Folded stacks to SVG: 4.12x faster (49.0 ms vs 202 ms).
-- Smallest gains: comparing two profiles: 1.59x faster (39.6 ms vs 62.9 ms).
-- Smallest gains: merging recursion, 4 threads: 1.41x faster (44.2 ms vs 62.5 ms).
-- Raw data: bench/results/2026-12-31-amd-epyc-7763-64-core-processor.jsonl
+- Recordings of real programs to the finished SVG, 4 threads: Rust compiler 2.30x faster (15.0 ms vs 34.5 ms),
+  whole machine 2.52x, git 2.95x, SQLite 2.99x, Python 3.37x.
+- The same recordings, folded only: 1.79x to 2.48x faster.
+- Generated profile, 81.1 MB of perf output to SVG, 4 threads: 3.01x faster (132 ms vs 396 ms).
+- Smallest gains: comparing two profiles 1.24x (43.2 ms vs 53.5 ms); merging recursion, 4 threads, 1.44x.
+- Raw data: bench/results/2027-01-01-amd-epyc-9v74-80-core-processor.jsonl
 
 ## How equal output is proven
 

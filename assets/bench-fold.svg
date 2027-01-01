@@ -16,40 +16,40 @@
 <line x1="810.0" y1="70" x2="810.0" y2="446" stroke="#e4e2ea"/>
 <text x="810.0" y="460" font-size="11" text-anchor="middle" fill="#55516a">1,000</text>
 <text x="190" y="96" font-size="13" text-anchor="end" fill="#17151f">perf</text>
-<rect x="200" y="76" width="574.5" height="15" rx="2" fill="#b42318"/>
-<text x="780.5" y="88" font-size="11" fill="#55516a">942 MB/s</text>
-<rect x="200" y="94" width="215.1" height="15" rx="2" fill="#a9a5b8"/>
-<text x="421.1" y="106" font-size="11" fill="#55516a">353 MB/s</text>
+<rect x="200" y="76" width="583.7" height="15" rx="2" fill="#b42318"/>
+<text x="789.7" y="88" font-size="11" fill="#55516a">957 MB/s</text>
+<rect x="200" y="94" width="237.9" height="15" rx="2" fill="#a9a5b8"/>
+<text x="443.9" y="106" font-size="11" fill="#55516a">390 MB/s</text>
 <text x="190" y="148" font-size="13" text-anchor="end" fill="#17151f">perf, distinct stacks</text>
-<rect x="200" y="128" width="540.3" height="15" rx="2" fill="#b42318"/>
-<text x="746.3" y="140" font-size="11" fill="#55516a">886 MB/s</text>
-<rect x="200" y="146" width="216.0" height="15" rx="2" fill="#a9a5b8"/>
-<text x="422.0" y="158" font-size="11" fill="#55516a">354 MB/s</text>
+<rect x="200" y="128" width="562.3" height="15" rx="2" fill="#b42318"/>
+<text x="768.3" y="140" font-size="11" fill="#55516a">922 MB/s</text>
+<rect x="200" y="146" width="235.5" height="15" rx="2" fill="#a9a5b8"/>
+<text x="441.5" y="158" font-size="11" fill="#55516a">386 MB/s</text>
 <text x="190" y="200" font-size="13" text-anchor="end" fill="#17151f">perf, small</text>
-<rect x="200" y="180" width="285.4" height="15" rx="2" fill="#b42318"/>
-<text x="491.4" y="192" font-size="11" fill="#55516a">468 MB/s</text>
-<rect x="200" y="198" width="97.2" height="15" rx="2" fill="#a9a5b8"/>
-<text x="303.2" y="210" font-size="11" fill="#55516a">159 MB/s</text>
+<rect x="200" y="180" width="298.1" height="15" rx="2" fill="#b42318"/>
+<text x="504.1" y="192" font-size="11" fill="#55516a">489 MB/s</text>
+<rect x="200" y="198" width="121.8" height="15" rx="2" fill="#a9a5b8"/>
+<text x="327.8" y="210" font-size="11" fill="#55516a">200 MB/s</text>
 <text x="190" y="252" font-size="13" text-anchor="end" fill="#17151f">guess (perf)</text>
-<rect x="200" y="232" width="550.8" height="15" rx="2" fill="#b42318"/>
-<text x="756.8" y="244" font-size="11" fill="#55516a">903 MB/s</text>
-<rect x="200" y="250" width="214.6" height="15" rx="2" fill="#a9a5b8"/>
-<text x="420.6" y="262" font-size="11" fill="#55516a">352 MB/s</text>
+<rect x="200" y="232" width="556.2" height="15" rx="2" fill="#b42318"/>
+<text x="762.2" y="244" font-size="11" fill="#55516a">912 MB/s</text>
+<rect x="200" y="250" width="234.6" height="15" rx="2" fill="#a9a5b8"/>
+<text x="440.6" y="262" font-size="11" fill="#55516a">385 MB/s</text>
 <text x="190" y="304" font-size="13" text-anchor="end" fill="#17151f">DTrace</text>
-<rect x="200" y="284" width="511.3" height="15" rx="2" fill="#b42318"/>
-<text x="717.3" y="296" font-size="11" fill="#55516a">838 MB/s</text>
-<rect x="200" y="302" width="191.1" height="15" rx="2" fill="#a9a5b8"/>
-<text x="397.1" y="314" font-size="11" fill="#55516a">313 MB/s</text>
+<rect x="200" y="284" width="510.2" height="15" rx="2" fill="#b42318"/>
+<text x="716.2" y="296" font-size="11" fill="#55516a">836 MB/s</text>
+<rect x="200" y="302" width="204.8" height="15" rx="2" fill="#a9a5b8"/>
+<text x="410.8" y="314" font-size="11" fill="#55516a">336 MB/s</text>
 <text x="190" y="356" font-size="13" text-anchor="end" fill="#17151f">xctrace</text>
-<rect x="200" y="336" width="90.6" height="15" rx="2" fill="#b42318"/>
-<text x="296.6" y="348" font-size="11" fill="#55516a">148 MB/s</text>
-<rect x="200" y="354" width="34.7" height="15" rx="2" fill="#a9a5b8"/>
-<text x="240.7" y="366" font-size="11" fill="#55516a">57 MB/s</text>
+<rect x="200" y="336" width="90.0" height="15" rx="2" fill="#b42318"/>
+<text x="296.0" y="348" font-size="11" fill="#55516a">147 MB/s</text>
+<rect x="200" y="354" width="34.1" height="15" rx="2" fill="#a9a5b8"/>
+<text x="240.1" y="366" font-size="11" fill="#55516a">56 MB/s</text>
 <text x="190" y="408" font-size="13" text-anchor="end" fill="#17151f">recursive</text>
-<rect x="200" y="388" width="558.2" height="15" rx="2" fill="#b42318"/>
-<text x="764.2" y="400" font-size="11" fill="#55516a">915 MB/s</text>
-<rect x="200" y="406" width="394.7" height="15" rx="2" fill="#a9a5b8"/>
-<text x="600.7" y="418" font-size="11" fill="#55516a">647 MB/s</text>
+<rect x="200" y="388" width="510.1" height="15" rx="2" fill="#b42318"/>
+<text x="716.1" y="400" font-size="11" fill="#55516a">836 MB/s</text>
+<rect x="200" y="406" width="353.2" height="15" rx="2" fill="#a9a5b8"/>
+<text x="559.2" y="418" font-size="11" fill="#55516a">579 MB/s</text>
 <rect x="20" y="474" width="10" height="10" rx="2" fill="#b42318"/>
 <text x="34" y="483" font-size="11" fill="#17151f">flintstack 0.1.0</text>
 <rect x="170" y="474" width="10" height="10" rx="2" fill="#a9a5b8"/>

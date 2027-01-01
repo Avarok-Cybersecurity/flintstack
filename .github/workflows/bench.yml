@@ -19,7 +19,7 @@ jobs:
     name: measure
     if: inputs.profile == ''
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,8 +28,17 @@ jobs:
         with:
           node-version: 22
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - run: sudo apt-get update && sudo apt-get install -y sqlite3 linux-tools-common "linux-tools-$(uname -r)"
+      - run: scripts/bench/record.sh recordings
+      # Before the timings: with the recordings, a difference or a slow case can be looked at.
+      - run: tar -cf - recordings | zstd -q -10 -T0 -o recordings.tar.zst
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recordings
+          path: recordings.tar.zst
+          if-no-files-found: error
       # The build raises the load; the first measurements wait until it is gone.
-      - run: node scripts/bench/drive.mjs --max-load 2.5
+      - run: node scripts/bench/drive.mjs --max-load 2.5 --recordings recordings
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bench-results
