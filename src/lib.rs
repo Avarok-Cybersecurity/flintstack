@@ -4,7 +4,7 @@
 //! options and defaults, so a dependent changes one line of its `Cargo.toml`:
 //!
 //! ```toml
-//! inferno = { package = "flintstack", version = "0.1" }
+//! inferno = { package = "flintstack", version = "=0.1.1" }
 //! ```
 //!
 //! Work happens in two steps. [`collapse`] turns a profiler's own output into folded stacks, one

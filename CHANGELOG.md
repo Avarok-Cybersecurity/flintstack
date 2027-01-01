@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2027-01-01
+
+The code is that of 0.1.0; the documentation changed.
+
+### Changed
+
+- The benchmarks include recordings of real programs, and the headline comes from one of them.
+- Every line that shows how to depend on the crate pins it exactly.
+
+### Added
+
+- `docs/DEPENDENCIES.md`: the 3 dependencies, and why each one stays.
+
 ## [0.1.0] - 2026-12-31
 
 ### Added
@@ -24,5 +37,6 @@ All notable changes to this project are documented here. The format follows
 - Input that makes inferno panic gives an error.
 - See [docs/COMPAT.md](docs/COMPAT.md) for every row.
 
-[Unreleased]: https://github.com/Avarok-Cybersecurity/flintstack/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Avarok-Cybersecurity/flintstack/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Avarok-Cybersecurity/flintstack/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Avarok-Cybersecurity/flintstack/releases/tag/v0.1.0

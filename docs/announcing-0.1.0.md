@@ -1,9 +1,10 @@
 # Announcing flintstack 0.1.0
 
 flintstack is a drop-in replacement for the Rust crate inferno 0.12, the port of the FlameGraph
-tools. On a GitHub-hosted runner it turns 81.1 MB of `perf script` output into a finished flame
-graph in 132 ms, 3.14× faster than inferno 0.12.8, and inferno's own 220 tests pass against
-it unmodified. It contains no `unsafe` code and is licensed MIT OR Apache-2.0.
+tools. It is licensed MIT OR Apache-2.0, so a project that keeps a licence exception for inferno can
+delete it. It brings 3 other packages into a build where inferno brings 46, turns recordings of real
+programs into flame graphs 2.30× to 3.37× faster on a GitHub-hosted runner, and passes inferno's own
+220 tests unmodified. It contains no `unsafe` code.
 
 By [Thomas Braun](https://thomaspbraun.com), founder of Avarok Cybersecurity and creator of the
 Citadel Protocol. Published 31 December 2026.
@@ -24,26 +25,35 @@ It reads `perf`, DTrace, macOS `sample`, `xctrace`, VTune, Visual Studio and GHC
 
 ## How do I migrate from inferno?
 
-Change one line of Cargo.toml. The source stays as it is.
+Change one line of Cargo.toml. The source stays as it is. The pin is exact: no later version reaches
+you before you choose it.
 
 ```diff
 - inferno = "0.12"
-+ inferno = { package = "flintstack", version = "0.1" }
++ inferno = { package = "flintstack", version = "=0.1.1" }
 ```
+
+## Why does the number of dependencies matter?
+
+Every package in a build is a place where somebody else's mistake or stolen account can reach you, and
+build scripts run on your machine. With default features, flintstack brings 3 packages and inferno
+0.12.8 brings 46, counted on all levels for 64-bit Linux. [DEPENDENCIES.md](DEPENDENCIES.md) says what
+the 3 do and why they stay. Fewer packages lower the risk; they do not remove it.
 
 ## How much faster is flintstack than inferno?
 
-| workload | flintstack 0.1.0 | inferno 0.12.8 | speed-up |
-|---|---:|---:|---:|
-| `perf` output to SVG, 4 threads | 132 ms | 416 ms | 3.14× |
-| folding `perf` output, 1 thread | 140 ms | 457 ms | 3.27× |
-| folding `perf` output, 4 threads | 86.1 ms | 230 ms | 2.67× |
-| folding DTrace output, 1 thread | 110 ms | 344 ms | 3.13× |
-| folded stacks to SVG | 49.0 ms | 202 ms | 4.12× |
-| comparing two profiles | 39.6 ms | 62.9 ms | 1.59× |
+| a recording of | size | flintstack 0.1.0 | inferno 0.12.8 | speed-up |
+|---|---:|---:|---:|---:|
+| the Rust compiler | 9.75 MB | 15.0 ms | 34.5 ms | 2.30× |
+| the whole machine while compiling | 7.70 MB | 9.86 ms | 24.8 ms | 2.52× |
+| git | 1.82 MB | 2.17 ms | 6.41 ms | 2.95× |
+| SQLite | 1.54 MB | 1.69 ms | 5.06 ms | 2.99× |
+| Python | 2.66 MB | 3.29 ms | 11.1 ms | 3.37× |
 
-These are medians of five processes on a shared virtual machine with 4 vCPUs (AMD EPYC 7763), from
-input in memory to output in memory. The [benchmark notes](design/05-bench.md) say how it is
+From `perf script` output in memory to the finished SVG in memory with 4 threads, medians of five
+processes on a shared virtual machine with 4 vCPUs (AMD EPYC 9V74). Both libraries gave the same output
+for each. On a generated profile of 81.1 MB it is 132 ms against 396 ms. The smallest gain of all
+workloads is 1.24×, for comparing two profiles. The [benchmark notes](design/05-bench.md) say how it is
 measured, and the README has every workload, the memory use and the raw data.
 
 ## Where does the speed come from?
@@ -63,10 +73,10 @@ source.
 
 ## What does this not prove?
 
-The timings come from one type of machine and from generated profiles, and ratios vary with both.
-The gain is smallest where there is little to parse: comparing two profiles is 1.59× faster and merging
-recursion 1.41× with 4 threads. For a small profile either library is done in a few
-milliseconds. flintstack is new, and the few differences a caller can notice are listed in the
+The timings come from one type of machine and five recordings, and ratios vary with both. Real recordings
+gain less than generated ones, because they repeat less. Comparing two profiles is 1.24× faster and merging
+recursion 1.44× with 4 threads, and on most of the recordings folding with 4 threads takes slightly more
+memory than inferno. For a small profile either library is done in a few milliseconds. flintstack is new, and the few differences a caller can notice are listed in the
 [compatibility table](COMPAT.md).
 
 Thanks to Jon Gjengset and the contributors of inferno, and to Brendan Gregg, who invented flame

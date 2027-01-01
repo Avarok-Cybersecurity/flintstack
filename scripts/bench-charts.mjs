@@ -62,7 +62,7 @@ const replace = (text, name, body) => {
   return text.slice(0, from) + body + text.slice(end);
 };
 const [a, b] = pair(config.headline.workload, config.headline.threads);
-const headline = `${fmtRatio(a.ms, b.ms)} faster than ${theirs.label} from ${digits(a.inputBytes / 1e6)} MB of \`perf script\` output to the finished SVG (${fmtMs(a.ms)} against ${fmtMs(b.ms)}, ${threadsOf(config.headline.threads)} threads)`;
+const headline = `${fmtRatio(a.ms, b.ms)} faster than ${theirs.label} from ${digits(a.inputBytes / 1e6)} MB of \`perf script\` output ${config.headline.input} to the finished SVG (${fmtMs(a.ms)} against ${fmtMs(b.ms)}, ${threadsOf(config.headline.threads)} threads)`;
 const loads = records.map((r) => r.load1);
 const links = config.inputs.map((file) => `[\`${file}\`](${file})`).join(', ');
 const section = `

@@ -22,30 +22,35 @@ migration = [
   "# Cargo.toml: migrating is one line",
   " [dependencies]",
   "- inferno = \"0.12\"",
-  "+ inferno = { package = \"flintstack\", version = \"0.1\" }",
+  "+ inferno = { package = \"flintstack\", version = \"=0.1.1\" }",
 ]
 
 [[stats]]
 label = "faster than inferno 0.12.8"
-sub = "{ours} vs {theirs} ms · perf output to SVG · 4 threads"
-from = { file = "bench/results/2026-12-31-amd-epyc-7763-64-core-processor.jsonl", key = "library", where = { workload = "perf-to-svg", threads = 4 }, metric = "ms", ours = "flintstack", theirs = "inferno", better = "lower" }
+sub = "{ours} vs {theirs} ms · a recording of the Rust compiler to SVG · 4 threads"
+from = { file = "bench/results/2027-01-01-amd-epyc-9v74-80-core-processor.jsonl", key = "library", where = { workload = "real-rustc-to-svg", threads = 4 }, metric = "ms", ours = "flintstack", theirs = "inferno", better = "lower" }
 
 [[stats]]
-label = "faster at drawing"
-sub = "{ours} vs {theirs} ms · folded stacks to SVG"
-from = { file = "bench/results/2026-12-31-amd-epyc-7763-64-core-processor.jsonl", key = "library", where = { workload = "svg", threads = 1 }, metric = "ms", ours = "flintstack", theirs = "inferno", better = "lower" }
+label = "faster on Python's recording"
+sub = "{ours} vs {theirs} ms · a recording of the Python interpreter to SVG · 4 threads"
+from = { file = "bench/results/2027-01-01-amd-epyc-9v74-80-core-processor.jsonl", key = "library", where = { workload = "real-python-to-svg", threads = 4 }, metric = "ms", ours = "flintstack", theirs = "inferno", better = "lower" }
 
 [[stats]]
 label = "of inferno's tests pass"
 sub = "the test suite of inferno 0.12.8, unmodified, in CI on every change"
 value = "220 / 220"
 
+[[stats]]
+label = "dependencies"
+sub = "all levels, default features; inferno 0.12.8 has 46"
+value = "3"
+
 [bench]
-file = "bench/results/2026-12-31-amd-epyc-7763-64-core-processor.jsonl"
+file = "bench/results/2027-01-01-amd-epyc-9v74-80-core-processor.jsonl"
 key = "library"
-where = { workload = "perf-to-svg", threads = 4 }
+where = { workload = "real-rustc-to-svg", threads = 4 }
 metric = "ms"
-title = "perf script output to the finished SVG, 4 threads"
+title = "A recording of the Rust compiler to the finished SVG, 4 threads"
 caption = "Median of {runs} processes on an {cpu}. Raw data is committed; the chart is generated from it."
 unit = "ms, lower is better"
 rows = [
