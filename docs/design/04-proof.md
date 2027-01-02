@@ -28,5 +28,5 @@ cargo test --workspace
 cargo run --release --manifest-path oracle/Cargo.toml -- all 20000
 bash compat/run-upstream-suite.sh /tmp/upstream
 bash compat/run-dependents.sh /tmp/dependents
-python3 fuzz/seeds.py && cargo +nightly fuzz run collapse
+python3 fuzz/seeds.py && cargo +nightly fuzz run -a collapse
 ```
