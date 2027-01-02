@@ -1,5 +1,6 @@
 //! Any bytes in any format: no panic, the same answer on every run and for every number of
-//! threads, and whatever comes out can be drawn. The first byte chooses the format.
+//! threads, and whatever comes out can be drawn. The first byte chooses the format,
+//! and whether the input is repeated until there is work for four threads.
 #![no_main]
 
 use flintstack::collapse::{
@@ -40,9 +41,14 @@ fn fold(kind: u8, threads: usize, input: &[u8]) -> Result<Vec<u8>, String> {
     result.map(|()| out).map_err(|error| error.to_string())
 }
 
+const LONG: usize = 200 << 10;
+
 fuzz_target!(|data: &[u8]| {
     let Some((&first, input)) = data.split_first() else { return };
     let kind = first % 9;
+    // Threads get work from 128 KiB on. An input of that size takes its time, so not every one is.
+    let long = if first >= 128 && kind < 4 { LONG / input.len().max(1) + 1 } else { 1 };
+    let input = &input.repeat(long)[..];
     let one = fold(kind, 1, input);
     let four = fold(kind, 4, input);
     // Which of several faults is reported may depend on the threads; whether one is may not.

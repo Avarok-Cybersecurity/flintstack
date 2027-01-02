@@ -25,3 +25,13 @@ Rules the code keeps:
 - **The same bytes for every number of threads**, and for every run.
 - **Three small dependencies**: `log` and `rgb`, because their types are part of the API, and
   `memchr`.
+
+## Fuzzing
+
+`fuzz/` holds two cargo-fuzz targets. Each runs for two minutes on every change and for half an hour every week, with
+overflow checks on, from the seeds and what earlier runs collected.
+
+- `collapse`: any bytes in any of nine formats: the same answer for one thread and for four, also when it is long enough for them to share, which can be drawn.
+- `flamegraph`: any bytes as folded stacks with any options: a complete SVG without unescaped text.
+
+Without a target: the command line, palette map files, and attribute files.

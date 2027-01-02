@@ -20,6 +20,8 @@ def main() -> None:
         data = path.read_bytes()
         if kind in FORMATS:
             target, head = "collapse", bytes([FORMATS.index(kind)])
+            # The same once more as a long input, for several threads.
+            (corpus[target] / f"long-{kind}-{path.name}").write_bytes(bytes([135 + FORMATS.index(kind)]) + data)
         else:
             target, head = "flamegraph", bytes([written % 256, written % 16, written % 8])
         (corpus[target] / f"{kind}-{path.name}").write_bytes(head + data)
